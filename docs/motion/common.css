@@ -1,0 +1,5 @@
+@import url("https://fonts.googleapis.com/css2?family=Onest:wght@500;700;800&family=Fira+Code:wght@400;500;600&display=block");
+:root { --bg: #f4b63f; --ink: #1c1710; --panel: #16171a; --line: #2c2e33; --text: #ecebe6; --dim: #9a9b9f; --ok: #6fcf7c; --bad: #ff6b57; }
+* { box-sizing: border-box; margin: 0; }
+body { width: 1080px; height: 675px; overflow: hidden; background: var(--bg); color: var(--ink); font-family: Onest, sans-serif; position: relative; }
+.mono { font-family: "Fira Code", monospace; font-variant-ligatures: none; }

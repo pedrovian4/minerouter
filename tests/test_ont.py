@@ -143,6 +143,15 @@ async def test_radio_request():
     assert body == {"x.Enable": ["0"], "x.RadioInst": ["2"], "y.Enable": ["0"]}
 
 
+async def test_login_fits_in_80x24(monkeypatch):
+    monkeypatch.setattr(app_module.settings, "load", lambda: ("", "", ""))
+    app = OntApp()
+    async with app.run_test(size=(80, 24)) as pilot:
+        await pilot.pause()
+        assert app.screen.max_scroll_y == 0
+        assert app.screen.query_one("#enter").region.bottom <= 24
+
+
 async def test_ui_login_filter_and_block(monkeypatch):
     fake, saved = FakeRouter(), []
     monkeypatch.setattr(app_module.settings, "load", lambda: ("", "", ""))

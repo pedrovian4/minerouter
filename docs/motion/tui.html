@@ -1,0 +1,52 @@
+<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="common.css">
+<style>
+#title { position: absolute; left: 60px; right: 60px; top: 205px; font-weight: 800; font-size: 92px; line-height: 1.02; letter-spacing: -.035em; }
+#cap { position: absolute; left: 42px; top: 30px; height: 60px; display: flex; align-items: center; gap: 18px; font-weight: 700; font-size: 34px; letter-spacing: -.02em; white-space: nowrap; }
+#key { min-width: 54px; height: 54px; padding: 0 16px; border-radius: 11px; background: var(--ink); color: var(--bg); font: 600 27px/54px "Fira Code"; text-align: center; box-shadow: 0 5px 0 #8f6617; }
+#clip { position: absolute; left: 40px; top: 112px; width: 1000px; height: 535px; border-radius: 12px; overflow: hidden; background: #292929; }
+#cam { width: 1000px; transform-origin: 0 0; }
+.shot { display: none; } .shot svg { display: block; width: 1000px; height: auto; }
+</style>
+<div id="title">Seu roteador,<br>sem abrir o<br>navegador.</div>
+<div id="cap"><span id="key"></span><span id="txt"></span></div>
+<div id="clip"><div id="cam"></div></div>
+<script src="build/shots.js"></script><script src="common.js"></script>
+<script>
+const cues = [[0, "login"]];
+for (let i = 0; i < 5; i++) cues.push([2.5 + i * .09, "user" + i]);
+for (let i = 0; i < 8; i++) cues.push([3.05 + i * .07, "pass" + i]);
+cues.push([3.95, "devices"], [6.0, "search"], [6.45, "find0"], [6.65, "find1"], [8.3, "ping"],
+  [10.4, "select"], [11.1, "confirm"], [11.8, "confirm_yes"], [12.3, "blocked"], [14.0, "wan"], [16.0, "wifi"]);
+const caps = [[1.9, "↵", "Entre uma vez, ele lembra"], [4.1, "r", "Quem está na sua rede, agora"], [6.0, "/", "Ache qualquer aparelho"],
+  [8.3, "p", "Descubra por que está travando"], [10.4, "b", "Bloqueie quem você não conhece"],
+  [14.0, "2", "Fibra e internet num olhar"], [16.0, "3", "Wi-Fi ligado ou desligado, você decide"]];
+// [início, escala, x, y] em pixels da janela
+const cams = [[0, 1, 0, 0], [6.0, 1.45, 0, 20], [7.9, 1, 0, 0], [8.7, 1.5, 500, 268], [10.1, 1, 0, 0], [14.2, 1.3, 0, 0], [15.7, 1, 0, 0]];
+window.DURATION = 18.6;
+for (const [k, svg] of Object.entries(SHOTS)) {
+  const d = document.createElement("div"); d.className = "shot"; d.id = "s_" + k; d.innerHTML = svg; $("#cam").append(d);
+}
+window.HEIGHT = () => { const s = $("#s_login"); s.style.display = "block"; const h = s.offsetHeight; s.style.display = ""; return h; };
+let shown;
+window.seek = t => {
+  const enter = out(prog(t, 1.35, .75)), leave = inOut(prog(t, 17.7, .6));
+  const up = enter * (1 - leave);
+  $("#clip").style.transform = `translateY(${mix(600, 0, up)}px)`;
+  // O título some com a subida da janela e volta no fim, fechando o ciclo.
+  $("#title").style.transform = `translateY(${mix(0, -560, inOut(prog(t, 1.3, .6)) * (1 - out(prog(t, 17.95, .6))))}px)`;
+  const name = cues.filter(c => c[0] <= t).at(-1)[1];
+  if (name !== shown) { if (shown) $("#s_" + shown).style.display = ""; $("#s_" + name).style.display = "block"; shown = name; }
+  let i = cams.findLastIndex(c => c[0] <= t); const a = cams[Math.max(0, i - 1)], b = cams[i], p = inOut(prog(t, b[0], .55));
+  const s = mix(a[1], b[1], p), x = mix(a[2], b[2], p), y = mix(a[3], b[3], p);
+  $("#cam").style.transform = `translate(${-x * (s - 1) / .5 * .5 * 2}px, ${-y * (s - 1) * 2}px) scale(${s})`;
+  const c = caps.filter(c => c[0] <= t).at(-1), cap = $("#cap");
+  cap.style.visibility = c && t < 17.8 ? "visible" : "hidden";
+  if (c) {
+    $("#key").textContent = c[1]; $("#txt").textContent = c[2];
+    const q = prog(t, c[0], .3);
+    $("#key").style.transform = `translateY(${5 * Math.sin(Math.PI * q)}px) scale(${mix(.8, 1, back(q))})`;
+    $("#key").style.boxShadow = `0 ${5 - 5 * Math.sin(Math.PI * q)}px 0 #8f6617`;
+    $("#txt").style.clipPath = `inset(-10px ${100 - 100 * out(prog(t, c[0], .5))}% -10px 0)`;
+  }
+};
+</script>

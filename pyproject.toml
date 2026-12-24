@@ -4,7 +4,12 @@ version = "0.1.0"
 description = "TUI para gerenciar roteadores Huawei EG8145X6 pelo terminal"
 readme = "README.md"
 requires-python = ">=3.11"
-dependencies = ["httpx>=0.27", "textual>=2.0", "keyring>=25"]
+dependencies = [
+    "httpx>=0.27",
+    "textual>=2.0",
+    "keyring>=25",
+    "mcp>=2.4.1",
+]
 
 [project.scripts]
 ont-tui = "ont_tui.app:main"

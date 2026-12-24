@@ -1,3 +1,5 @@
+import argparse
+
 from textual import on, work
 from textual.app import App, ComposeResult
 from textual.binding import Binding
@@ -51,16 +53,15 @@ def signal(rssi: int | None) -> str:
 class LoginScreen(Screen):
     CSS = """
     LoginScreen { align: center middle; }
-    #box { width: 56; height: auto; border: round $primary; padding: 1 2; }
-    #box Input { margin-bottom: 1; }
+    #box { width: 56; height: auto; border: round $primary; padding: 0 2; }
     #error { color: $error; height: auto; }
-    #enter { width: 100%; margin-top: 1; }
+    #enter { width: 100%; }
     """
 
     def compose(self) -> ComposeResult:
         host, user, password = settings.load()
         with Vertical(id="box"):
-            yield Label("[b]Entrar no roteador[/]\n")
+            yield Label("[b]Entrar no roteador[/]")
             yield Label("Endereço")
             yield Input(host or default_gateway(), id="host")
             yield Label("Usuário")
@@ -362,4 +363,11 @@ class OntApp(App):
 
 
 def main() -> None:
-    OntApp().run()
+    parser = argparse.ArgumentParser(prog="ont-tui", description="Gerencia o roteador pelo terminal.")
+    parser.add_argument("command", nargs="?", choices=["mcp"], help="mcp: inicia o servidor MCP (stdio)")
+    if parser.parse_args().command == "mcp":
+        from . import mcp_server
+
+        mcp_server.main()
+    else:
+        OntApp().run()
