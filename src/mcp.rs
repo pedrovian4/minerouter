@@ -17,6 +17,7 @@ use crate::discover::{self, COMMON_PORTS};
 use crate::net::ping;
 use crate::password::{self, WordlistOptions};
 use crate::settings::{Login, Store, SystemStore};
+use crate::snmp;
 
 #[derive(Default)]
 struct State {
@@ -276,6 +277,16 @@ pub struct BannerParams {
     port: u16,
 }
 
+#[derive(Deserialize, JsonSchema)]
+pub struct SnmpParams {
+    /// IP ou host do equipamento.
+    host: String,
+    /// Community string (ex.: public). v1/v2c, em claro.
+    community: String,
+    /// OID a consultar (ex.: 1.3.6.1.2.1.1.1.0).
+    oid: String,
+}
+
 #[derive(Clone)]
 pub struct Server {
     connection: Arc<Connection>,
@@ -371,6 +382,25 @@ impl Server {
             Some(banner) => Ok(banner),
             None => Err(format!("Sem resposta em {}:{}", p.host, p.port)),
         })
+    }
+
+    /// Lê um valor SNMP (v2c) de um roteador, por community string.
+    #[tool(annotations(read_only_hint = true, open_world_hint = false))]
+    async fn snmp_get(&self, Parameters(p): Parameters<SnmpParams>) -> CallToolResult {
+        message(snmp::get(&p.host, &p.community, &p.oid).await)
+    }
+
+    /// Caminha uma subárvore SNMP (v2c) e lista cada OID com seu valor.
+    #[tool(annotations(read_only_hint = true, open_world_hint = false))]
+    async fn snmp_walk(&self, Parameters(p): Parameters<SnmpParams>) -> CallToolResult {
+        let result = snmp::walk(&p.host, &p.community, &p.oid).await;
+        data(result.map(|pairs| {
+            let entries = pairs
+                .iter()
+                .map(|(oid, value)| json!({ "oid": oid, "value": value }))
+                .collect::<Vec<_>>();
+            json!({ "entries": entries })
+        }))
     }
 
     /// Quebra um hash offline com o hashcat, usando uma wordlist gerada das palavras-chave.

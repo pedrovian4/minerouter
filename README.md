@@ -92,12 +92,15 @@ claude mcp add --scope user minerouter -- minerouter mcp
 | --- | --- |
 | `list_devices`, `connection_status`, `wifi_status`, `ping_device` | leitura |
 | `discover_hosts`, `scan_ports`, `banner` | descoberta (leitura) |
+| `snmp_get`, `snmp_walk` | roteadores por SNMP (leitura) |
 | `generate_wordlist`, `crack_hash` | leitura (offline) |
 | `block_device`, `unblock_device`, `set_wifi_radio`, `reboot_router` | altera o roteador |
 | `brute_force_login` | testa senha ao vivo (ssh/telnet/ftp) |
 
 - `discover_hosts` lista os hosts da rede local (ARP + ping) com fabricante; `scan_ports`
   varre portas abertas (TCP connect); `banner` lê o banner de um serviço.
+- `snmp_get`/`snmp_walk` falam com qualquer roteador que exponha SNMP v1/v2c (community
+  string `public`/`private`), para monitorar tráfego (IF-MIB) e ler modelo/firmware.
 - `generate_wordlist` gera candidatos de senha a partir de palavras-chave (nome do mercado,
   cidade...), para provar senha fraca.
 - `crack_hash` quebra hash offline com o hashcat; `brute_force_login` testa ao vivo com o hydra.

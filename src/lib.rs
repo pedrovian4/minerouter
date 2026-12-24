@@ -10,4 +10,5 @@ pub mod password;
 pub mod remote;
 pub mod runner;
 pub mod settings;
+pub mod snmp;
 pub mod ui;
