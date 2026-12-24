@@ -18,6 +18,7 @@ Cada arquivo condensa um domínio. O último mapeia tudo para a arquitetura atua
 | [07-arquitetura-da-solucao.md](07-arquitetura-da-solucao.md) | Como isso vira código no minerouter (TUI + MCP) |
 | [08-plano-de-implementacao.md](08-plano-de-implementacao.md) | Fases de implementação, fluxo da TUI, worktrees |
 | [09-ataques-de-senha.md](09-ataques-de-senha.md) | Força bruta online, quebra offline, geração de wordlist |
+| [10-acesso-remoto.md](10-acesso-remoto.md) | Acesso pelo celular: túnel + token, MCP over HTTP |
 
 ## Superfície de ataque → técnica → ferramenta de referência
 

@@ -96,6 +96,7 @@ passivo e reversível primeiro; o que interfere na rede do cliente, por último.
 | 4 | `fase-4-ofensivo` | port scan + `mitm.rs` (ARP/DNS spoof, com restauração) | ativo |
 | 5 | `fase-5-wireless` | `wireless.rs`: monitor mode, deauth, handshake/PMKID | ativo |
 | 6 | `fase-6-senhas` | `password.rs`: `generate_wordlist` (puro), `crack_hash` (offline), `brute_force_login` (online, com proteção de lockout) | ativo |
+| 7 | `fase-7-remoto` | subcomando `remote`: MCP over HTTP + autenticação por token; túnel (Tailscale/WireGuard) como camada externa | infra |
 
 ## Ferramentas MCP por fase
 
