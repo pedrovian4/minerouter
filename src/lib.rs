@@ -4,6 +4,7 @@ pub mod client;
 mod jsdata;
 pub mod mcp;
 pub mod net;
+pub mod oui;
 pub mod password;
 pub mod remote;
 pub mod runner;

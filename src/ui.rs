@@ -299,6 +299,7 @@ fn draw_devices(app: &mut App, area: Rect, frame: &mut Frame) {
                 Span::raw(name.to_string()),
                 Span::raw(ip.to_string()),
                 Span::raw(d.mac.clone()),
+                Span::raw(d.vendor().unwrap_or_default()),
                 Span::raw(d.port.clone()),
                 signal(d.rssi),
                 Span::raw(d.rate.clone()),
@@ -306,7 +307,7 @@ fn draw_devices(app: &mut App, area: Rect, frame: &mut Frame) {
             ]
         })
         .collect();
-    let headers = ["", "Nome", "IP", "MAC", "Porta", "Sinal", "Mbps env/rec", "Conectado há"];
+    let headers = ["", "Nome", "IP", "MAC", "Fabricante", "Porta", "Sinal", "Mbps env/rec", "Conectado há"];
     draw_table(&headers, rows, 2, Some(&mut app.devices_view), table, &mut app.hits, frame);
     let text = "  Aparelhos ligados a um repetidor aparecem na porta LAN dele, sem sinal.";
     frame.render_widget(Line::styled(text, MUTED), hint);

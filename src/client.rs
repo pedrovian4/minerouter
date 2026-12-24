@@ -89,6 +89,11 @@ impl Device {
     pub fn ipv4(&self) -> Option<&str> {
         self.ips.iter().map(String::as_str).find(|ip| ip.parse::<std::net::Ipv4Addr>().is_ok())
     }
+
+    /// Fabricante (OUI) do aparelho, se a base do IEEE reconhecer o prefixo do MAC.
+    pub fn vendor(&self) -> Option<String> {
+        crate::oui::vendor(&self.mac)
+    }
 }
 
 #[derive(Clone, Debug, Default, Serialize)]
