@@ -1,6 +1,10 @@
 //! Linha de comando, compartilhada pelos binários `minerouter` e `mr`.
 
+use std::sync::Arc;
+
 use clap::{Parser, Subcommand};
+
+use crate::settings::SystemStore;
 
 /// Gerencia o roteador pelo terminal.
 #[derive(Parser)]
@@ -14,12 +18,24 @@ struct Args {
 enum Command {
     /// Inicia o servidor MCP (stdio)
     Mcp,
+    /// Serve o MCP por HTTP, para acesso remoto (ex.: pelo celular)
+    Remote {
+        /// Endereço para escutar (padrão: 127.0.0.1:4000).
+        #[arg(long, default_value = "127.0.0.1:4000")]
+        bind: String,
+        /// Token de acesso. Se ausente, usa MINEROUTER_TOKEN ou gera um e imprime.
+        #[arg(long)]
+        token: Option<String>,
+    },
 }
 
 #[tokio::main]
 pub async fn main() {
     let result = match Args::parse().command {
         Some(Command::Mcp) => crate::mcp::serve_stdio().await,
+        Some(Command::Remote { bind, token }) => {
+            crate::remote::serve_remote(Arc::new(SystemStore), &bind, token.as_deref()).await
+        }
         None => crate::runner::run().await,
     };
     if let Err(e) = &result {
