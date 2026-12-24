@@ -19,6 +19,7 @@ Cada arquivo condensa um domínio. O último mapeia tudo para a arquitetura atua
 | [08-plano-de-implementacao.md](08-plano-de-implementacao.md) | Fases de implementação, fluxo da TUI, worktrees |
 | [09-ataques-de-senha.md](09-ataques-de-senha.md) | Força bruta online, quebra offline, geração de wordlist |
 | [10-acesso-remoto.md](10-acesso-remoto.md) | Acesso pelo celular: túnel + token, MCP over HTTP |
+| [11-identificacao-de-aparelhos.md](11-identificacao-de-aparelhos.md) | Fabricante pelo MAC (OUI), reverse DNS, mDNS |
 
 ## Superfície de ataque → técnica → ferramenta de referência
 

@@ -97,6 +97,7 @@ passivo e reversível primeiro; o que interfere na rede do cliente, por último.
 | 5 | `fase-5-wireless` | `wireless.rs`: monitor mode, deauth, handshake/PMKID | ativo |
 | 6 | `fase-6-senhas` | `password.rs`: `generate_wordlist` (puro), `crack_hash` (offline), `brute_force_login` (online, com proteção de lockout) | ativo |
 | 7 | `fase-7-remoto` | subcomando `remote`: MCP over HTTP + autenticação por token; túnel (Tailscale/WireGuard) como camada externa | infra |
+| 8 | `fase-8-identificacao` | `oui.rs`: fabricante pelo MAC (crate `mac_oui`) + coluna na TUI + campo no MCP | nenhum |
 
 ## Ferramentas MCP por fase
 
