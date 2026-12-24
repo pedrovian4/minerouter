@@ -100,6 +100,7 @@ claude mcp add --scope user minerouter -- minerouter mcp
 | `block_device`, `unblock_device`, `set_wifi_radio`, `reboot_router` | altera o roteador |
 | `brute_force_login` | testa senha ao vivo (ssh/telnet/ftp) |
 | `arp_spoof` | MITM por ARP spoof (exige root) |
+| `list_aps`, `deauth` | Wi-Fi ofensivo (exige modo monitor) |
 
 - `discover_hosts` lista os hosts da rede local (ARP + ping) com fabricante; `scan_ports`
   varre portas abertas (TCP connect); `banner` lê o banner de um serviço.

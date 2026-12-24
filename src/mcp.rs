@@ -20,6 +20,7 @@ use crate::net::ping;
 use crate::password::{self, WordlistOptions};
 use crate::settings::{Login, Store, SystemStore};
 use crate::snmp;
+use crate::wireless;
 
 #[derive(Default)]
 struct State {
@@ -312,6 +313,26 @@ pub struct ArpSpoofParams {
     count: Option<u32>,
 }
 
+#[derive(Deserialize, JsonSchema)]
+pub struct ListApsParams {
+    /// Interface Wi-Fi (ex.: wlan0).
+    iface: String,
+}
+
+#[derive(Deserialize, JsonSchema)]
+pub struct DeauthParams {
+    /// Interface em modo monitor (ex.: wlan0mon).
+    iface: String,
+    /// BSSID do AP alvo (ex.: aa:bb:cc:dd:ee:ff).
+    bssid: String,
+    /// Número de frames de deauth. Padrão: 10.
+    #[serde(default)]
+    count: Option<u32>,
+    /// MAC de um cliente específico. Vazio = derruba o AP inteiro.
+    #[serde(default)]
+    client: Option<String>,
+}
+
 #[derive(Clone)]
 pub struct Server {
     connection: Arc<Connection>,
@@ -467,6 +488,25 @@ impl Server {
             Ok(sent) => Ok(format!("{sent} respostas ARP enviadas a {target} (gateway forjado {gateway}).")),
             Err(e) => Err(e),
         })
+    }
+
+    /// Lista os pontos de acesso Wi-Fi visíveis numa interface (via `iw scan`).
+    #[tool(annotations(read_only_hint = true, open_world_hint = false))]
+    async fn list_aps(&self, Parameters(p): Parameters<ListApsParams>) -> CallToolResult {
+        let aps = wireless::list_aps(&p.iface).await;
+        data(aps.map(|aps| json!({ "aps": aps })))
+    }
+
+    /// Envia frames de deauth contra um AP (ou um cliente), derrubando a conexão.
+    #[tool(annotations(
+        read_only_hint = false,
+        destructive_hint = true,
+        idempotent_hint = true,
+        open_world_hint = false
+    ))]
+    async fn deauth(&self, Parameters(p): Parameters<DeauthParams>) -> CallToolResult {
+        let count = p.count.unwrap_or(10);
+        message(wireless::deauth(&p.iface, &p.bssid, count, p.client.as_deref()).await)
     }
 
     /// Quebra um hash offline com o hashcat, usando uma wordlist gerada das palavras-chave.
