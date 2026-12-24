@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use common::{FakeRouter, MemoryStore, PASSWORD, TV};
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
-use minerouter::app::{App, Effect, Hit, Input, LoginFocus, Msg, Tab, Write};
+use minerouter::app::{App, Effect, Hit, Input, LoginFocus, Msg, Screen, Tab, Write};
 use minerouter::client::{Device, Radio};
 use minerouter::runner::{Event, Runner};
 use minerouter::settings::Login;
@@ -34,6 +34,7 @@ fn device(mac: &str, name: &str) -> Device {
 
 fn main_screen(devices: Vec<Device>) -> App {
     let mut app = App::new(Login::default());
+    app.open_tool(Screen::Router);
     app.update(Msg::LoggedIn { base: "http://192.168.18.1".into() });
     app.update(Msg::Devices(devices));
     app
@@ -68,6 +69,7 @@ async fn login_filter_and_block() {
     let app = App::new(Login { host: fake.host.clone(), ..Login::default() });
     let mut s = Session { app, runner: Runner::new(store.clone(), tx), rx };
 
+    s.app.open_tool(Screen::Router);
     typed(&mut s.app, "admin");
     s.press(KeyCode::Tab);
     typed(&mut s.app, "errada");
@@ -127,6 +129,7 @@ async fn quitting_right_away_finishes_the_write_and_logs_out() {
 #[test]
 fn login_fits_in_80x24() {
     let mut app = App::new(Login::default());
+    app.open_tool(Screen::Router);
     app.update(Msg::LoginFailed { message: "erro ".repeat(20), refused: true });
     let shown = screen(&mut app, 80, 24);
     for text in ["Entrar no roteador", "Lembrar neste computador", " Entrar ", "╰"] {
@@ -137,15 +140,52 @@ fn login_fits_in_80x24() {
 #[test]
 fn focus_starts_where_typing_is_needed() {
     let login = |user: &str, password: &str| Login { host: "h".into(), user: user.into(), password: password.into() };
-    let focus = |l| App::new(l).login.unwrap().focus;
+    let focus = |l| {
+        let mut app = App::new(l);
+        app.open_tool(Screen::Router);
+        app.login.unwrap().focus
+    };
     assert_eq!(focus(login("", "")), LoginFocus::User);
     assert_eq!(focus(login("admin", "")), LoginFocus::Password);
     assert_eq!(focus(login("admin", "x")), LoginFocus::Enter);
 }
 
 #[test]
+fn home_opens_the_router_and_esc_returns() {
+    let mut app = App::new(Login::default());
+    assert_eq!(app.screen, Screen::Home);
+    assert!(app.login.is_none());
+
+    // Enter abre o Roteador e pede login (sem sessão).
+    assert_eq!(press(&mut app, KeyCode::Enter), None);
+    assert_eq!(app.screen, Screen::Router);
+    assert!(app.login.is_some());
+
+    // Esc no login volta à Home, sem fechar a sessão.
+    press(&mut app, KeyCode::Esc);
+    assert_eq!(app.screen, Screen::Home);
+    assert!(app.login.is_none());
+
+    // Ferramentas futuras avisam "em breve" em vez de abrir.
+    press(&mut app, KeyCode::Down);
+    press(&mut app, KeyCode::Enter);
+    assert_eq!(app.screen, Screen::Home);
+    assert!(app.toasts.iter().any(|t| t.text.contains("Em breve")));
+}
+
+#[test]
+fn home_lists_the_tools() {
+    let mut app = App::new(Login::default());
+    let shown = screen(&mut app, 80, 24);
+    for text in ["minerouter", "Roteador", "Descoberta", "Tráfego", "Ofensivo", "em breve"] {
+        assert!(shown.contains(text), "{shown}");
+    }
+}
+
+#[test]
 fn password_is_never_drawn() {
     let mut app = App::new(Login { host: "h".into(), user: "u".into(), password: "segredo".into() });
+    app.open_tool(Screen::Router);
     let shown = screen(&mut app, 80, 24);
     assert!(!shown.contains("segredo") && shown.contains("•••••••"));
 }
@@ -220,6 +260,7 @@ fn any_size_and_hostile_names_draw_without_panic() {
         for (w, h) in [(1, 1), (2, 3), (5, 5), (20, 8), (80, 24), (300, 90)] {
             assert!(!screen(&mut app, w, h).contains('\x1b'));
             let mut login = App::new(Login { host: "日本".repeat(40), ..Login::default() });
+            login.open_tool(Screen::Router);
             screen(&mut login, w, h);
         }
     }

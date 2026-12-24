@@ -9,7 +9,7 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, BorderType, Clear, Paragraph};
 use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 
-use crate::app::{App, Confirm, Hit, Input, LoginFocus, LoginForm, Severity, Tab, TableView, Toast};
+use crate::app::{App, Confirm, Hit, Input, LoginFocus, LoginForm, Screen, Severity, Tab, TableView, Toast};
 use crate::client::{Status, instance};
 
 const BG: Color = Color::Rgb(18, 18, 18);
@@ -79,10 +79,18 @@ pub fn draw(app: &mut App, frame: &mut Frame) {
     app.hits.clear();
     let area = frame.area();
     frame.buffer_mut().set_style(area, Style::new().fg(TEXT).bg(BG));
-    if let Some(form) = &app.login {
-        draw_login(form, &mut app.hits, frame);
-    } else {
-        draw_main(app, frame);
+    match app.screen {
+        Screen::Home => draw_home(app, frame),
+        Screen::Router => {
+            if let Some(form) = &app.login {
+                draw_login(form, &mut app.hits, frame);
+            } else {
+                draw_main(app, frame);
+            }
+        }
+        Screen::Discover | Screen::Traffic | Screen::Offensive => {
+            frame.render_widget(Paragraph::new("Em breve.").alignment(Alignment::Center), frame.area());
+        }
     }
     if let Some(confirm) = &app.confirm {
         dim(frame.buffer_mut());
@@ -175,6 +183,47 @@ fn draw_login(form: &LoginForm, hits: &mut Vec<(Rect, Hit)>, frame: &mut Frame) 
     let (label, color) = if form.busy { ("Entrando...", PANEL) } else { ("Entrar", PRIMARY) };
     draw_button(label, color, form.focus == LoginFocus::Enter && !form.busy, enter, frame);
     hits.push((enter, Hit::Field(LoginFocus::Enter)));
+}
+
+fn draw_home(app: &mut App, frame: &mut Frame) {
+    let items = Screen::ALL.len() as u16;
+    let area = centered(frame.area(), 64, items + 7);
+    let block = rounded(PRIMARY);
+    let inner = block.inner(area);
+    frame.render_widget(block, area);
+    let inner = Rect { x: inner.x + 2, width: inner.width.saturating_sub(4), ..inner };
+
+    let mut heights: Vec<Constraint> = vec![Constraint::Length(1), Constraint::Length(1)];
+    heights.extend((0..Screen::ALL.len()).map(|_| Constraint::Length(1)));
+    heights.extend([Constraint::Length(1), Constraint::Length(1)]);
+    let areas = Layout::vertical(heights).split(inner);
+    let (title, network) = (areas[0], areas[1]);
+    let hint = areas[areas.len() - 1];
+
+    let bold = Style::new().add_modifier(Modifier::BOLD);
+    frame.render_widget(Line::styled("minerouter", bold), title);
+    let gateway = if app.gateway().is_empty() { String::new() } else { format!(" · gateway {}", app.gateway()) };
+    frame.render_widget(Line::styled(format!("rede local{gateway}"), MUTED), network);
+
+    for (i, (_, name, desc, available)) in Screen::ALL.iter().enumerate() {
+        let selected = i == app.home_selected;
+        let marker = Span::styled(if selected { "▸ " } else { "  " }, Style::new().fg(if selected { PRIMARY } else { MUTED }));
+        let number = Span::styled(format!("{}. ", i + 1), bold);
+        let name = Span::styled(*name, bold);
+        let desc = Span::styled(format!("  {desc}"), MUTED);
+        let mut spans = vec![marker, number, name, desc];
+        if !available {
+            spans.push(Span::styled("  (em breve)", MUTED));
+        }
+        let area = areas[2 + i];
+        if selected {
+            frame.buffer_mut().set_style(area, Style::new().bg(PANEL));
+        }
+        frame.render_widget(Line::from(spans), area);
+        app.hits.push((area, Hit::HomeItem(i)));
+    }
+
+    frame.render_widget(Line::styled("↑↓ seleciona · Enter abre · 1..4 direto · q sai", MUTED), hint);
 }
 
 fn draw_main(app: &mut App, frame: &mut Frame) {

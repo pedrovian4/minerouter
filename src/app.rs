@@ -190,11 +190,38 @@ pub enum Hit {
     Row(usize),
     Key(KeyCode, KeyModifiers),
     Confirm(bool),
+    HomeItem(usize),
+}
+
+/// Tela em que a TUI está. A Home é o menu de ferramentas; o Roteador é o admin de hoje.
+/// As demais entram nas fases seguintes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Screen {
+    Home,
+    Router,
+    Discover,
+    Traffic,
+    Offensive,
+}
+
+impl Screen {
+    /// Ferramentas do menu da Home, na ordem em que aparecem. O último campo diz se já está
+    /// disponível; as futuras aparecem como "em breve".
+    pub const ALL: [(Self, &'static str, &'static str, bool); 4] = [
+        (Self::Router, "Roteador", "gerenciar o admin do roteador", true),
+        (Self::Discover, "Descoberta", "quem e o quê está na rede", false),
+        (Self::Traffic, "Tráfego", "vazão e captura de pacotes", false),
+        (Self::Offensive, "Ofensivo", "varredura, MITM e Wi-Fi", false),
+    ];
 }
 
 pub struct App {
+    pub screen: Screen,
+    pub home_selected: usize,
     /// `None` depois que o login dá certo.
     pub login: Option<LoginForm>,
+    /// Login salvo, para pré-preencher o formulário quando o Roteador for aberto.
+    saved: Login,
     pub base: String,
     pub tab: Tab,
     pub searching: bool,
@@ -215,21 +242,11 @@ pub struct App {
 
 impl App {
     pub fn new(saved: Login) -> Self {
-        let focus = match (saved.user.is_empty(), saved.password.is_empty()) {
-            (_, false) => LoginFocus::Enter,
-            (false, true) => LoginFocus::Password,
-            (true, true) => LoginFocus::User,
-        };
         Self {
-            login: Some(LoginForm {
-                host: Input::new(saved.host),
-                user: Input::new(saved.user),
-                password: Input::new(saved.password),
-                remember: true,
-                focus,
-                error: String::new(),
-                busy: false,
-            }),
+            screen: Screen::Home,
+            home_selected: 0,
+            login: None,
+            saved,
             base: String::new(),
             tab: Tab::Devices,
             searching: false,
@@ -246,6 +263,69 @@ impl App {
             toasts: Vec::new(),
             hits: Vec::new(),
         }
+    }
+
+    fn login_form(saved: &Login) -> LoginForm {
+        let focus = match (saved.user.is_empty(), saved.password.is_empty()) {
+            (_, false) => LoginFocus::Enter,
+            (false, true) => LoginFocus::Password,
+            (true, true) => LoginFocus::User,
+        };
+        LoginForm {
+            host: Input::new(saved.host.clone()),
+            user: Input::new(saved.user.clone()),
+            password: Input::new(saved.password.clone()),
+            remember: true,
+            focus,
+            error: String::new(),
+            busy: false,
+        }
+    }
+
+    /// Abre uma ferramenta a partir da Home. O Roteador pede login quando não há sessão.
+    pub fn open_tool(&mut self, screen: Screen) {
+        self.screen = screen;
+        if screen == Screen::Router && self.base.is_empty() && self.login.is_none() {
+            self.login = Some(Self::login_form(&self.saved));
+        }
+    }
+
+    /// Volta à Home sem fechar a sessão: reentrar no Roteador volta direto às abas.
+    pub fn go_home(&mut self) {
+        self.screen = Screen::Home;
+    }
+
+    /// Endereço do roteador pré-preenchido (o gateway da rede, quando detectado).
+    pub fn gateway(&self) -> &str {
+        &self.saved.host
+    }
+
+    fn open_selected(&mut self) -> Option<Effect> {
+        let (screen, _, _, available) = Screen::ALL[self.home_selected];
+        if available {
+            self.open_tool(screen);
+        } else {
+            self.notify(Severity::Info, "Em breve.");
+        }
+        None
+    }
+
+    fn home_key(&mut self, key: KeyEvent) -> Option<Effect> {
+        match key.code {
+            KeyCode::Char('q') => return Some(Effect::Quit),
+            KeyCode::Up => self.home_selected = self.home_selected.saturating_sub(1),
+            KeyCode::Down => self.home_selected = (self.home_selected + 1).min(Screen::ALL.len() - 1),
+            KeyCode::Char(c @ '1'..='4') => {
+                let index = (c.to_digit(10).unwrap_or(0) - 1) as usize;
+                if index < Screen::ALL.len() {
+                    self.home_selected = index;
+                    return self.open_selected();
+                }
+            }
+            KeyCode::Enter | KeyCode::Char(' ') => return self.open_selected(),
+            _ => {}
+        }
+        None
     }
 
     pub fn visible_devices(&self) -> Vec<&Device> {
@@ -329,11 +409,20 @@ impl App {
         } else if self.confirm.is_some() {
             self.confirm_key(key)
         } else {
-            self.main_key(key)
+            match self.screen {
+                Screen::Home => self.home_key(key),
+                Screen::Router => self.main_key(key),
+                _ => None,
+            }
         }
     }
 
     fn login_key(&mut self, key: KeyEvent) -> Option<Effect> {
+        if key.code == KeyCode::Esc {
+            self.login = None;
+            self.go_home();
+            return None;
+        }
         let form = self.login.as_mut()?;
         match key.code {
             KeyCode::Tab | KeyCode::Down => form.focus = form.focus.step(1),
@@ -414,6 +503,7 @@ impl App {
         }
         match key.code {
             KeyCode::Char('q') => return Some(Effect::Quit),
+            KeyCode::Esc => self.go_home(),
             KeyCode::Char('r') => return Some(Effect::Load),
             KeyCode::Char('1') => self.tab = Tab::Devices,
             KeyCode::Char('2') => self.tab = Tab::Wan,
@@ -530,6 +620,10 @@ impl App {
 
     fn click(&mut self, hit: Hit) -> Option<Effect> {
         match hit {
+            Hit::HomeItem(index) => {
+                self.home_selected = index;
+                return self.open_selected();
+            }
             Hit::Field(focus) => {
                 let form = self.login.as_mut()?;
                 form.focus = focus;
