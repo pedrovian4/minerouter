@@ -1,8 +1,8 @@
 # minerouter
 
-![A TUI em uso: login, lista de aparelhos, busca, ping, bloqueio, conexão e Wi-Fi](docs/tui.gif)
+![A TUI em uso: menu, lista de aparelhos, busca, ping, bloqueio, conexão e Wi-Fi](docs/tui.gif)
 
-Gerencie o roteador pelo terminal, sem abrir o painel web.
+Gerencie e teste a rede pelo terminal, sem abrir o painel web.
 
 A ideia é atender vários roteadores. Por enquanto só há um:
 
@@ -20,13 +20,26 @@ cargo install --git ssh://git@github.com/pedrovian4/minerouter minerouter
 minerouter
 ```
 
-A instalação cria também o `mr`, um atalho para o mesmo programa: `mr` e `mr mcp`.
+A instalação cria também o `mr`, um atalho para o mesmo programa: `mr`, `mr mcp` e `mr remote`.
 
 Para rodar a partir do código: `cargo run`.
 
+## Tela inicial
+
+A TUI abre num menu de ferramentas. O Roteador é o admin; as demais entram nas próximas fases
+(Descoberta, Tráfego, Ofensivo).
+
+| Tecla | Ação |
+| --- | --- |
+| `↑` `↓` | escolher a ferramenta |
+| `Enter` | abrir |
+| `1`..`4` | abrir direto |
+| `q` | sair |
+
 ## O que dá para fazer
 
-- **Dispositivos**: quem está na rede, com sinal, velocidade e tempo de conexão. Permite testar ping e bloquear por MAC.
+- **Dispositivos**: quem está na rede, com sinal, velocidade, tempo de conexão e **fabricante
+  pelo MAC** (Apple, Xiaomi, TP-Link...). Permite testar ping e bloquear por MAC.
 - **Conexão**: sinal da fibra, estado das WANs, CPU, memória e tempo ligado.
 - **Wi-Fi**: redes e rádios de 2,4 e 5 GHz, com liga e desliga.
 
@@ -39,17 +52,35 @@ Para rodar a partir do código: `cargo run`.
 | `w` | ligar ou desligar o rádio (aba Wi-Fi) |
 | `←` `→` | rolar as colunas em telas estreitas |
 | `r` | atualizar |
+| `Esc` | voltar ao menu |
 | `Ctrl+R` | reiniciar o roteador |
 | `q` | sair |
 
 Bloquear, mexer no rádio e reiniciar pedem confirmação.
 
+## Acesso pelo celular
+
+`minerouter remote` serve o MCP por HTTP, para usar pelo celular (veja o app
+[minerouter-app](https://github.com/pedrovian4/minerouter-app)).
+
+```bash
+minerouter remote --bind 100.101.102.103:4000
+```
+
+Autentica por `Authorization: Bearer <token>`. O token vem de `--token`, da env
+`MINEROUTER_TOKEN`, ou é gerado e impresso. Quando o endereço é alcançável pelo celular, um
+**QR code** é impresso com a conexão (URL + token): escaneie com o app para configurar sem
+digitar nada.
+
+O transporte criptografado fica por conta de um túnel (Tailscale/WireGuard). Não exponha a
+porta na internet: o servidor deve ficar dentro do túnel.
+
 ## MCP
 
 ![Um assistente usa as ferramentas do minerouter para achar o problema da TV e bloquear um aparelho](docs/mcp.gif)
 
-`minerouter mcp` inicia um servidor MCP por stdio, que usa o login salvo pela TUI. Entre uma
-vez pela TUI antes de usar. No Claude Code:
+`minerouter mcp` inicia um servidor MCP por stdio, que usa o login salvo pela TUI. Entre
+uma vez pela TUI antes de usar. No Claude Code:
 
 ```bash
 claude mcp add --scope user minerouter -- minerouter mcp
@@ -58,7 +89,14 @@ claude mcp add --scope user minerouter -- minerouter mcp
 | Ferramenta | Tipo |
 | --- | --- |
 | `list_devices`, `connection_status`, `wifi_status`, `ping_device` | leitura |
+| `generate_wordlist`, `crack_hash` | leitura (offline) |
 | `block_device`, `unblock_device`, `set_wifi_radio`, `reboot_router` | altera o roteador |
+| `brute_force_login` | testa senha ao vivo (ssh/telnet/ftp) |
+
+- `generate_wordlist` gera candidatos de senha a partir de palavras-chave (nome do mercado,
+  cidade...), para provar senha fraca.
+- `crack_hash` quebra hash offline com o hashcat; `brute_force_login` testa ao vivo com o hydra.
+  Ambos precisam dos binários instalados.
 
 No MCP a confirmação fica por conta do cliente. Não libere as ferramentas de escrita para
 rodar sem perguntar.

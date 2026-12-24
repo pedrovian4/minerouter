@@ -26,6 +26,9 @@ enum Command {
         /// Token de acesso. Se ausente, usa MINEROUTER_TOKEN ou gera um e imprime.
         #[arg(long)]
         token: Option<String>,
+        /// URL que o celular alcança, para o QR de conexão. Padrão: derivada do --bind.
+        #[arg(long)]
+        qr_url: Option<String>,
     },
 }
 
@@ -33,8 +36,8 @@ enum Command {
 pub async fn main() {
     let result = match Args::parse().command {
         Some(Command::Mcp) => crate::mcp::serve_stdio().await,
-        Some(Command::Remote { bind, token }) => {
-            crate::remote::serve_remote(Arc::new(SystemStore), &bind, token.as_deref()).await
+        Some(Command::Remote { bind, token, qr_url }) => {
+            crate::remote::serve_remote(Arc::new(SystemStore), &bind, token.as_deref(), qr_url.as_deref()).await
         }
         None => crate::runner::run().await,
     };

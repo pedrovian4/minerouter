@@ -130,6 +130,8 @@ impl Script {
 pub fn run(build: &Path) -> anyhow::Result<()> {
     let app = App::new(Login { host: "192.168.18.1".into(), ..Login::default() });
     let mut s = Script { app, shots: Default::default() };
+    s.shot("home");
+    s.press(KeyCode::Enter);
     s.shot("login");
     s.typed("user", "admin");
     s.press(KeyCode::Tab);

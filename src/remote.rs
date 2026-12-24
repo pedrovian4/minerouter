@@ -21,12 +21,61 @@ use crate::mcp::Server;
 use crate::settings::Store;
 
 /// Liga o servidor em `bind` (ex.: `127.0.0.1:4000` ou a interface do túnel) e serve o MCP.
-pub async fn serve_remote(store: Arc<dyn Store>, bind: &str, token: Option<&str>) -> anyhow::Result<()> {
+/// Quando há uma URL alcançável pelo celular, imprime um QR com a conexão (URL + token).
+pub async fn serve_remote(
+    store: Arc<dyn Store>,
+    bind: &str,
+    token: Option<&str>,
+    qr_url: Option<&str>,
+) -> anyhow::Result<()> {
     let token = resolve_token(token);
     let listener = tokio::net::TcpListener::bind(bind).await?;
     let addr = listener.local_addr()?;
     eprintln!("minerouter: servidor MCP em http://{addr}/mcp");
+
+    let url = qr_url.map(str::to_string).or_else(|| reachable(bind));
+    match url {
+        Some(url) => print_qr(&connection_payload(&url, &token)),
+        None => eprintln!(
+            "minerouter: para gerar o QR, informe --qr-url com o endereço que o celular alcança \
+             (ex.: http://100.x.x.x:4000)."
+        ),
+    }
+
     serve(store, listener, token).await
+}
+
+/// URL que o celular alcança, derivada do `bind` quando ele não é loopback.
+fn reachable(bind: &str) -> Option<String> {
+    let host = bind.split(':').next()?;
+    let ip: std::net::IpAddr = host.parse().ok()?;
+    (!ip.is_loopback()).then(|| format!("http://{bind}"))
+}
+
+/// Payload do QR: `minerouter://connect?url=...&token=...`.
+fn connection_payload(url: &str, token: &str) -> String {
+    format!("minerouter://connect?url={}&token={}", url_encode(url), url_encode(token))
+}
+
+fn print_qr(payload: &str) {
+    let Ok(code) = qrcode::QrCode::new(payload.as_bytes()) else {
+        return;
+    };
+    let qr = code.render::<char>().quiet_zone(false).module_dimensions(2, 1).build();
+    eprintln!("{qr}");
+    eprintln!("Escaneie o QR com o app minerouter para configurar a conexão.");
+}
+
+/// Percent-encoding mínimo, mantendo os caracteres seguros de um path/query.
+fn url_encode(value: &str) -> String {
+    let mut out = String::with_capacity(value.len());
+    for byte in value.bytes() {
+        match byte {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => out.push(byte as char),
+            _ => out.push_str(&format!("%{byte:02X}")),
+        }
+    }
+    out
 }
 
 /// Núcleo: recebe o listener já ligado, o que facilita testar com porta efêmera.
@@ -87,4 +136,27 @@ fn random_token() -> String {
         out.push(HEX[(byte & 0xf) as usize] as char);
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn payload_is_scannable_and_decodable() {
+        let payload = connection_payload("http://100.101.102.103:4000", "abc123");
+        assert_eq!(payload, "minerouter://connect?url=http%3A%2F%2F100.101.102.103%3A4000&token=abc123");
+    }
+
+    #[test]
+    fn url_encode_keeps_safe_chars() {
+        assert_eq!(url_encode("azAZ09-_.~"), "azAZ09-_.~");
+        assert_eq!(url_encode("http://a:b"), "http%3A%2F%2Fa%3Ab");
+    }
+
+    #[test]
+    fn reachable_ignores_loopback() {
+        assert_eq!(reachable("127.0.0.1:4000"), None);
+        assert_eq!(reachable("100.101.102.103:4000").as_deref(), Some("http://100.101.102.103:4000"));
+    }
 }
