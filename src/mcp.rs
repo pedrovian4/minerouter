@@ -15,6 +15,7 @@ use tokio::sync::Mutex;
 use crate::capture;
 use crate::client::{self, Device, Router, RouterError, normalize_mac};
 use crate::discover::{self, COMMON_PORTS};
+use crate::mitm;
 use crate::net::ping;
 use crate::password::{self, WordlistOptions};
 use crate::settings::{Login, Store, SystemStore};
@@ -298,6 +299,19 @@ pub struct CaptureParams {
     count: Option<u32>,
 }
 
+#[derive(Deserialize, JsonSchema)]
+pub struct ArpSpoofParams {
+    /// IP do gateway a se passar por (ex.: 192.168.18.1).
+    gateway: String,
+    /// IP da vítima.
+    target: String,
+    /// MAC da vítima (ex.: aa:bb:cc:00:00:01).
+    target_mac: String,
+    /// Número de respostas ARP. Padrão: 10.
+    #[serde(default)]
+    count: Option<u32>,
+}
+
 #[derive(Clone)]
 pub struct Server {
     connection: Arc<Connection>,
@@ -424,6 +438,35 @@ impl Server {
         let count = p.count.unwrap_or(100);
         let flows = capture::top_talkers(&iface, count).await;
         data(flows.map(|flows| json!({ "iface": iface, "flows": flows })))
+    }
+
+    /// Envia respostas ARP forjadas para uma vítima (ARP spoof/MITM). Exige root.
+    #[tool(annotations(
+        read_only_hint = false,
+        destructive_hint = true,
+        idempotent_hint = false,
+        open_world_hint = false
+    ))]
+    async fn arp_spoof(&self, Parameters(p): Parameters<ArpSpoofParams>) -> CallToolResult {
+        let gateway: std::net::Ipv4Addr = match p.gateway.parse() {
+            Ok(ip) => ip,
+            Err(_) => return failure("gateway inválido".into()),
+        };
+        let target: std::net::Ipv4Addr = match p.target.parse() {
+            Ok(ip) => ip,
+            Err(_) => return failure("alvo inválido".into()),
+        };
+        let Some(target_mac) = mitm::parse_mac(&p.target_mac) else {
+            return failure("MAC da vítima inválido".into());
+        };
+        let Some(iface) = crate::net::default_interface() else {
+            return failure("Sem interface de rede ativa.".into());
+        };
+        let count = p.count.unwrap_or(10);
+        message(match mitm::arp_spoof(&iface, gateway, target, target_mac, count).await {
+            Ok(sent) => Ok(format!("{sent} respostas ARP enviadas a {target} (gateway forjado {gateway}).")),
+            Err(e) => Err(e),
+        })
     }
 
     /// Quebra um hash offline com o hashcat, usando uma wordlist gerada das palavras-chave.

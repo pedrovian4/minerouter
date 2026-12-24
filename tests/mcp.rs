@@ -30,7 +30,7 @@ async fn tools_block_and_logout() {
     let fake = FakeRouter::start().await;
     let (server, client) = start(MemoryStore::with(&fake.host, PASSWORD)).await;
     let tools = client.list_all_tools().await.unwrap();
-    assert_eq!(tools.len(), 17);
+    assert_eq!(tools.len(), 18);
     for tool in &tools {
         let read = [
             "list_devices",

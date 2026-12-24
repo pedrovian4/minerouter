@@ -172,20 +172,19 @@ fn home_opens_the_router_and_esc_returns() {
     assert_eq!(app.screen, Screen::Discover);
     assert!(app.discovering);
 
-    // Voltar e tentar uma ferramenta ainda não disponível avisa "em breve".
+    // Voltar e abrir o Tráfego (dispara captura).
     press(&mut app, KeyCode::Esc);
     press(&mut app, KeyCode::Down); // Tráfego
-    press(&mut app, KeyCode::Down); // Ofensivo
-    assert_eq!(press(&mut app, KeyCode::Enter), None);
-    assert_eq!(app.screen, Screen::Home);
-    assert!(app.toasts.iter().any(|t| t.text.contains("Em breve")));
+    assert_eq!(press(&mut app, KeyCode::Enter), Some(Effect::Capture));
+    assert_eq!(app.screen, Screen::Traffic);
+    assert!(app.capturing);
 }
 
 #[test]
 fn home_lists_the_tools() {
     let mut app = App::new(Login::default());
     let shown = screen(&mut app, 80, 24);
-    for text in ["minerouter", "Roteador", "Descoberta", "Tráfego", "Ofensivo", "em breve"] {
+    for text in ["minerouter", "Roteador", "Descoberta", "Tráfego", "Ofensivo"] {
         assert!(shown.contains(text), "{shown}");
     }
 }

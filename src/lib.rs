@@ -5,6 +5,7 @@ pub mod client;
 pub mod discover;
 mod jsdata;
 pub mod mcp;
+pub mod mitm;
 pub mod net;
 pub mod oui;
 pub mod password;

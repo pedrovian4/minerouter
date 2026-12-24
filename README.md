@@ -26,7 +26,7 @@ Para rodar a partir do código: `cargo run`.
 
 ## Tela inicial
 
-A TUI abre num menu de ferramentas. O Roteador é o admin; Ofensivo entra na próxima fase.
+A TUI abre num menu de ferramentas: Roteador (admin), Descoberta, Tráfego e Ofensivo.
 
 | Tecla | Ação |
 | --- | --- |
@@ -42,6 +42,8 @@ A TUI abre num menu de ferramentas. O Roteador é o admin; Ofensivo entra na pr�
 - **Descoberta**: quem está na sub-rede local (tabela ARP + ping sweep), com IP, MAC e
   fabricante.
 - **Tráfego**: captura pacotes e mostra os maiores emissores por MAC (top talkers).
+- **Ofensivo**: os alvos da rede para teste de segurança. Ações (ARP spoof, deauth) saem pelo
+  MCP e exigem root.
 - **Conexão**: sinal da fibra, estado das WANs, CPU, memória e tempo ligado.
 - **Wi-Fi**: redes e rádios de 2,4 e 5 GHz, com liga e desliga.
 
@@ -97,6 +99,7 @@ claude mcp add --scope user minerouter -- minerouter mcp
 | `generate_wordlist`, `crack_hash` | leitura (offline) |
 | `block_device`, `unblock_device`, `set_wifi_radio`, `reboot_router` | altera o roteador |
 | `brute_force_login` | testa senha ao vivo (ssh/telnet/ftp) |
+| `arp_spoof` | MITM por ARP spoof (exige root) |
 
 - `discover_hosts` lista os hosts da rede local (ARP + ping) com fabricante; `scan_ports`
   varre portas abertas (TCP connect); `banner` lê o banner de um serviço.
