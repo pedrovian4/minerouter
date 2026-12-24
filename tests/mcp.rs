@@ -30,9 +30,10 @@ async fn tools_block_and_logout() {
     let fake = FakeRouter::start().await;
     let (server, client) = start(MemoryStore::with(&fake.host, PASSWORD)).await;
     let tools = client.list_all_tools().await.unwrap();
-    assert_eq!(tools.len(), 8);
+    assert_eq!(tools.len(), 9);
     for tool in &tools {
-        let read = ["list_devices", "connection_status", "wifi_status", "ping_device"].contains(&&*tool.name);
+        let read = ["list_devices", "connection_status", "wifi_status", "ping_device", "generate_wordlist"]
+            .contains(&&*tool.name);
         let hints = tool.annotations.as_ref().unwrap();
         assert_eq!(
             (hints.read_only_hint, hints.destructive_hint),
@@ -102,4 +103,19 @@ async fn missing_login_explains_what_to_do() {
     let (_server, client) = start(Arc::default()).await;
     let (error, text) = call(&client, "connection_status", json!({})).await;
     assert!(error && text.contains("minerouter"));
+}
+
+#[tokio::test]
+async fn generate_wordlist_works_without_login() {
+    let (_server, client) = start(Arc::default()).await;
+    let (error, text) = call(
+        &client,
+        "generate_wordlist",
+        json!({ "keywords": ["saojoao", "mercado"], "years": [2024] }),
+    )
+    .await;
+    assert!(!error, "{text}");
+    for expected in ["saojoao2024", "saojoao123", "Saojoao", "mercado!", "count"] {
+        assert!(text.contains(expected), "faltou {expected} em {text}");
+    }
 }

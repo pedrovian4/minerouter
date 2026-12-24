@@ -14,6 +14,7 @@ use tokio::sync::Mutex;
 
 use crate::client::{self, Device, Router, RouterError, normalize_mac};
 use crate::net::ping;
+use crate::password::{self, WordlistOptions};
 use crate::settings::{Login, Store, SystemStore};
 
 #[derive(Default)]
@@ -162,6 +163,27 @@ pub struct RadioParams {
     enabled: bool,
 }
 
+#[derive(Deserialize, JsonSchema)]
+pub struct WordlistParams {
+    /// Palavras-chave do contexto do cliente (nome do mercado, cidade, marca...).
+    keywords: Vec<String>,
+    /// Anos para combinar (ex.: [2020, 2021, 2025]). Vazio = sem ano.
+    #[serde(default)]
+    years: Vec<u16>,
+    /// Formas de capitalização. Padrão: ligado.
+    #[serde(default = "yes")]
+    capitalization: bool,
+    /// Substituições leet (a→@, e→3...). Padrão: ligado.
+    #[serde(default = "yes")]
+    leet: bool,
+    /// Sufixos e prefixos numéricos (1, 123...). Padrão: ligado.
+    #[serde(default = "yes")]
+    numeric: bool,
+    /// Sufixos de símbolo (!, @, #). Padrão: ligado.
+    #[serde(default = "yes")]
+    symbols: bool,
+}
+
 #[derive(Clone)]
 pub struct Server {
     connection: Arc<Connection>,
@@ -215,6 +237,23 @@ impl Server {
             Ok(None) => Err("Este aparelho não tem IPv4.".into()),
             Err(e) => Err(e.clone()),
         })
+    }
+
+    /// Gera candidatos de senha plausíveis a partir de palavras-chave, para provar senha fraca.
+    #[tool(annotations(read_only_hint = true, open_world_hint = false))]
+    async fn generate_wordlist(&self, Parameters(p): Parameters<WordlistParams>) -> CallToolResult {
+        const MAX_RETURNED: usize = 1000;
+        let options = WordlistOptions {
+            years: p.years,
+            capitalization: p.capitalization,
+            leet: p.leet,
+            numeric: p.numeric,
+            symbols: p.symbols,
+        };
+        let passwords = password::generate_wordlist(&p.keywords, &options);
+        let truncated = passwords.len() > MAX_RETURNED;
+        let shown: Vec<&String> = passwords.iter().take(MAX_RETURNED).collect();
+        data(Ok(json!({ "count": passwords.len(), "truncated": truncated, "passwords": shown })))
     }
 
     /// Bloqueia um aparelho por MAC. Bloquear um repetidor pode derrubar quem está atrás dele.
