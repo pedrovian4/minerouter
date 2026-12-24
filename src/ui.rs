@@ -34,6 +34,13 @@ const FOOTER: [(&str, &str, KeyCode, KeyModifiers); 7] = [
     ("q", "Sair", KeyCode::Char('q'), KeyModifiers::NONE),
 ];
 
+const DISCOVER_FOOTER: [(&str, &str, KeyCode, KeyModifiers); 4] = [
+    ("r", "Varredura", KeyCode::Char('r'), KeyModifiers::NONE),
+    ("↑↓", "Navegar", KeyCode::Up, KeyModifiers::NONE),
+    ("Esc", "Voltar", KeyCode::Esc, KeyModifiers::NONE),
+    ("q", "Sair", KeyCode::Char('q'), KeyModifiers::NONE),
+];
+
 fn duration(seconds: u64) -> String {
     let (days, hours, minutes) = (seconds / 86400, seconds % 86400 / 3600, seconds % 3600 / 60);
     if days > 0 { format!("{days}d {hours}h {minutes}min") } else { format!("{hours}h {minutes}min") }
@@ -88,7 +95,8 @@ pub fn draw(app: &mut App, frame: &mut Frame) {
                 draw_main(app, frame);
             }
         }
-        Screen::Discover | Screen::Traffic | Screen::Offensive => {
+        Screen::Discover => draw_discover(app, frame),
+        Screen::Traffic | Screen::Offensive => {
             frame.render_widget(Paragraph::new("Em breve.").alignment(Alignment::Center), frame.area());
         }
     }
@@ -240,7 +248,29 @@ fn draw_main(app: &mut App, frame: &mut Frame) {
         Tab::Wan => draw_wan(app, body, frame),
         Tab::Wifi => draw_wifi(app, body, frame),
     }
-    draw_footer(footer, &mut app.hits, frame);
+    draw_footer(&FOOTER, footer, &mut app.hits, frame);
+}
+
+fn draw_discover(app: &mut App, frame: &mut Frame) {
+    let [header, body, footer] =
+        Layout::vertical([Constraint::Length(1), Constraint::Fill(1), Constraint::Length(1)]).areas(frame.area());
+
+    let title = Line::from(vec![Span::raw("minerouter"), Span::styled(" — descoberta", MUTED)]);
+    frame.render_widget(Block::new().style(Style::new().bg(PANEL)), header);
+    frame.render_widget(title.alignment(Alignment::Center), header);
+
+    let [hint, table] = Layout::vertical([Constraint::Length(1), Constraint::Fill(1)]).areas(body);
+    let status = if app.discovering { "Varrendo a rede..." } else { " " };
+    frame.render_widget(Line::styled(status, MUTED), hint);
+
+    let rows = app
+        .hosts
+        .iter()
+        .map(|h| vec![Span::raw(h.ip.clone()), Span::raw(h.mac.clone().unwrap_or_default()), Span::raw(h.vendor.clone().unwrap_or_default())])
+        .collect();
+    draw_table(&["IP", "MAC", "Fabricante"], rows, 1, Some(&mut app.hosts_view), table, &mut app.hits, frame);
+
+    draw_footer(&DISCOVER_FOOTER, footer, &mut app.hits, frame);
 }
 
 fn draw_tabs(active: Tab, area: Rect, hits: &mut Vec<(Rect, Hit)>, frame: &mut Frame) {
@@ -260,10 +290,10 @@ fn draw_tabs(active: Tab, area: Rect, hits: &mut Vec<(Rect, Hit)>, frame: &mut F
     }
 }
 
-fn draw_footer(area: Rect, hits: &mut Vec<(Rect, Hit)>, frame: &mut Frame) {
+fn draw_footer(items: &[(&str, &str, KeyCode, KeyModifiers)], area: Rect, hits: &mut Vec<(Rect, Hit)>, frame: &mut Frame) {
     frame.render_widget(Block::new().style(Style::new().bg(PANEL)), area);
     let mut x = area.x + 1;
-    for (key, label, code, modifiers) in FOOTER {
+    for &(key, label, code, modifiers) in items {
         let width = (key.width() + 1 + label.width()) as u16;
         let cell = Rect::new(x, area.y, width, 1).intersection(area);
         let bold = Style::new().fg(ACCENT).add_modifier(Modifier::BOLD);

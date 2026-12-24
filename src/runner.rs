@@ -34,6 +34,7 @@ pub struct Runner {
     router: Option<Router>,
     load: Option<JoinHandle<()>>,
     ping: Option<JoinHandle<()>>,
+    discover: Option<JoinHandle<()>>,
     /// Login e escritas: não podem ser cortados no meio quando a TUI fecha.
     pending: JoinSet<()>,
 }
@@ -46,7 +47,7 @@ fn replace(slot: &mut Option<JoinHandle<()>>, task: JoinHandle<()>) {
 
 impl Runner {
     pub fn new(store: Arc<dyn Store>, tx: UnboundedSender<Event>) -> Self {
-        Self { store, tx, router: None, load: None, ping: None, pending: JoinSet::new() }
+        Self { store, tx, router: None, load: None, ping: None, discover: None, pending: JoinSet::new() }
     }
 
     pub fn event(&mut self, event: Event, app: &mut App) {
@@ -78,6 +79,13 @@ impl Runner {
                     let _ = tx.send(Event::App(Msg::Notify { text, severity: Severity::Info, seconds: 10 }));
                 }),
             ),
+            Effect::Discover => replace(
+                &mut self.discover,
+                tokio::spawn(async move {
+                    let hosts = crate::discover::discover_hosts().await;
+                    let _ = tx.send(Event::App(Msg::Hosts(hosts)));
+                }),
+            ),
             Effect::Write(write) => {
                 if let Some(router) = self.router.clone() {
                     self.pending.spawn(apply(router, write, tx));
@@ -94,7 +102,7 @@ impl Runner {
 
     /// Espera o que está em curso e encerra a sessão, mesmo a de um login recém-aceito.
     pub async fn close(&mut self, rx: &mut UnboundedReceiver<Event>) {
-        for task in [self.load.take(), self.ping.take()].into_iter().flatten() {
+        for task in [self.load.take(), self.ping.take(), self.discover.take()].into_iter().flatten() {
             task.abort();
         }
         let _ = timeout(Duration::from_secs(10), async { while self.pending.join_next().await.is_some() {} }).await;

@@ -13,6 +13,7 @@ use tokio::signal::unix::{SignalKind, signal};
 use tokio::sync::Mutex;
 
 use crate::client::{self, Device, Router, RouterError, normalize_mac};
+use crate::discover::{self, COMMON_PORTS};
 use crate::net::ping;
 use crate::password::{self, WordlistOptions};
 use crate::settings::{Login, Store, SystemStore};
@@ -258,6 +259,23 @@ pub struct BruteParams {
     years: Vec<u16>,
 }
 
+#[derive(Deserialize, JsonSchema)]
+pub struct ScanPortsParams {
+    /// IP ou host a varrer.
+    host: String,
+    /// Portas a testar. Vazio = portas comuns de roteador/IoT.
+    #[serde(default)]
+    ports: Vec<u16>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+pub struct BannerParams {
+    /// IP ou host.
+    host: String,
+    /// Porta do serviço.
+    port: u16,
+}
+
 #[derive(Clone)]
 pub struct Server {
     connection: Arc<Connection>,
@@ -328,6 +346,31 @@ impl Server {
         let truncated = passwords.len() > MAX_RETURNED;
         let shown: Vec<&String> = passwords.iter().take(MAX_RETURNED).collect();
         data(Ok(json!({ "count": passwords.len(), "truncated": truncated, "passwords": shown })))
+    }
+
+    /// Descobre os hosts da rede local (tabela ARP + ping sweep), com fabricante pelo MAC.
+    #[tool(annotations(read_only_hint = true, open_world_hint = false))]
+    async fn discover_hosts(&self) -> CallToolResult {
+        let hosts = discover::discover_hosts().await;
+        data(Ok(json!({ "hosts": hosts })))
+    }
+
+    /// Varre portas abertas de um host (TCP connect). Portas vazias = as comuns de roteador.
+    #[tool(annotations(read_only_hint = true, open_world_hint = false))]
+    async fn scan_ports(&self, Parameters(p): Parameters<ScanPortsParams>) -> CallToolResult {
+        let ports: Vec<u16> = if p.ports.is_empty() { COMMON_PORTS.to_vec() } else { p.ports };
+        let open = discover::scan_ports(&p.host, &ports).await;
+        data(Ok(json!({ "host": p.host, "open": open })))
+    }
+
+    /// Lê o banner de um serviço (primeira linha), para identificar o que roda na porta.
+    #[tool(annotations(read_only_hint = true, open_world_hint = false))]
+    async fn banner(&self, Parameters(p): Parameters<BannerParams>) -> CallToolResult {
+        let text = discover::banner(&p.host, p.port).await;
+        message(match text {
+            Some(banner) => Ok(banner),
+            None => Err(format!("Sem resposta em {}:{}", p.host, p.port)),
+        })
     }
 
     /// Quebra um hash offline com o hashcat, usando uma wordlist gerada das palavras-chave.

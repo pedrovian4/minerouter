@@ -1,6 +1,7 @@
 pub mod app;
 pub mod cli;
 pub mod client;
+pub mod discover;
 mod jsdata;
 pub mod mcp;
 pub mod net;
