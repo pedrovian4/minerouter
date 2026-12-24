@@ -217,7 +217,7 @@ impl Screen {
         (Self::Router, "Roteador", "gerenciar o admin do roteador", true),
         (Self::Discover, "Descoberta", "quem e o quê está na rede", true),
         (Self::Traffic, "Tráfego", "vazão e captura de pacotes", true),
-        (Self::Offensive, "Ofensivo", "varredura, MITM e Wi-Fi", false),
+        (Self::Offensive, "Ofensivo", "varredura, MITM e Wi-Fi", true),
     ];
 }
 
@@ -326,7 +326,7 @@ impl App {
         }
         self.open_tool(screen);
         match screen {
-            Screen::Discover => {
+            Screen::Discover | Screen::Offensive => {
                 self.discovering = true;
                 Some(Effect::Discover)
             }
@@ -452,7 +452,7 @@ impl App {
                 Screen::Router => self.main_key(key),
                 Screen::Discover => self.discover_key(key),
                 Screen::Traffic => self.traffic_key(key),
-                _ => None,
+                Screen::Offensive => self.discover_key(key),
             }
         }
     }

@@ -104,9 +104,7 @@ pub fn draw(app: &mut App, frame: &mut Frame) {
         }
         Screen::Discover => draw_discover(app, frame),
         Screen::Traffic => draw_traffic(app, frame),
-        Screen::Offensive => {
-            frame.render_widget(Paragraph::new("Em breve.").alignment(Alignment::Center), frame.area());
-        }
+        Screen::Offensive => draw_offensive(app, frame),
     }
     if let Some(confirm) = &app.confirm {
         dim(frame.buffer_mut());
@@ -308,6 +306,32 @@ fn draw_traffic(app: &mut App, frame: &mut Frame) {
     draw_table(&["MAC", "IP", "Bytes", "Pacotes"], rows, 1, Some(&mut app.flows_view), table, &mut app.hits, frame);
 
     draw_footer(&TRAFFIC_FOOTER, footer, &mut app.hits, frame);
+}
+
+fn draw_offensive(app: &mut App, frame: &mut Frame) {
+    let [header, body, footer] =
+        Layout::vertical([Constraint::Length(1), Constraint::Fill(1), Constraint::Length(1)]).areas(frame.area());
+
+    let title = Line::from(vec![Span::raw("minerouter"), Span::styled(" — ofensivo", MUTED)]);
+    frame.render_widget(Block::new().style(Style::new().bg(PANEL)), header);
+    frame.render_widget(title.alignment(Alignment::Center), header);
+
+    let [hint, table] = Layout::vertical([Constraint::Length(1), Constraint::Fill(1)]).areas(body);
+    let status = if app.discovering {
+        "Varrendo a rede..."
+    } else {
+        "Alvos na rede. Ações (arp_spoof, deauth) saem pelo MCP e exigem root."
+    };
+    frame.render_widget(Line::styled(status, MUTED), hint);
+
+    let rows = app
+        .hosts
+        .iter()
+        .map(|h| vec![Span::raw(h.ip.clone()), Span::raw(h.mac.clone().unwrap_or_default()), Span::raw(h.vendor.clone().unwrap_or_default())])
+        .collect();
+    draw_table(&["IP", "MAC", "Fabricante"], rows, 1, Some(&mut app.hosts_view), table, &mut app.hits, frame);
+
+    draw_footer(&DISCOVER_FOOTER, footer, &mut app.hits, frame);
 }
 
 fn draw_tabs(active: Tab, area: Rect, hits: &mut Vec<(Rect, Hit)>, frame: &mut Frame) {
