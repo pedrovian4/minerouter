@@ -120,3 +120,6 @@ passivo e reversível primeiro; o que interfere na rede do cliente, por último.
 - Confirmação antes de escrever; nunca repetir escrita (padrão do `client.rs`).
 - Testes de TUI por `snapshot`, integração com `FakeRouter`, MCP por `duplex` — estender,
   não substituir.
+- **Paridade TUI/MCP**: toda capacidade que aparece na TUI também vira ferramenta MCP. A
+  lógica fica num módulo compartilhado (ex.: `discover.rs`), chamado tanto pelo `runner`
+  quanto pelo `mcp`. Navegação de tela é a única exceção: não tem equivalente no MCP.
