@@ -6,6 +6,7 @@ use crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent,
 use ratatui::layout::{Position, Rect};
 
 use crate::client::{Device, Radio, Ssid, Status, Wan};
+use crate::discover::Host;
 use crate::settings::Login;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -14,6 +15,7 @@ pub enum Effect {
     Login { login: Login, remember: bool },
     Load,
     Ping { name: String, ip: String },
+    Discover,
     Write(Write),
 }
 
@@ -40,6 +42,7 @@ pub enum Msg {
     Status(Status),
     Wans(Vec<Wan>),
     Wifi(Vec<Radio>, Vec<Ssid>),
+    Hosts(Vec<Host>),
     Notify { text: String, severity: Severity, seconds: u64 },
 }
 
@@ -209,7 +212,7 @@ impl Screen {
     /// disponível; as futuras aparecem como "em breve".
     pub const ALL: [(Self, &'static str, &'static str, bool); 4] = [
         (Self::Router, "Roteador", "gerenciar o admin do roteador", true),
-        (Self::Discover, "Descoberta", "quem e o quê está na rede", false),
+        (Self::Discover, "Descoberta", "quem e o quê está na rede", true),
         (Self::Traffic, "Tráfego", "vazão e captura de pacotes", false),
         (Self::Offensive, "Ofensivo", "varredura, MITM e Wi-Fi", false),
     ];
@@ -231,9 +234,12 @@ pub struct App {
     pub wans: Vec<Wan>,
     pub radios: Vec<Radio>,
     pub ssids: Vec<Ssid>,
+    pub hosts: Vec<Host>,
+    pub discovering: bool,
     pub devices_view: TableView,
     pub wans_view: TableView,
     pub radios_view: TableView,
+    pub hosts_view: TableView,
     pub confirm: Option<Confirm>,
     pub toasts: Vec<Toast>,
     /// Áreas clicáveis, refeitas a cada desenho. A última é a que está por cima.
@@ -256,9 +262,12 @@ impl App {
             wans: Vec::new(),
             radios: Vec::new(),
             ssids: Vec::new(),
+            hosts: Vec::new(),
+            discovering: false,
             devices_view: TableView::default(),
             wans_view: TableView::default(),
             radios_view: TableView::default(),
+            hosts_view: TableView::default(),
             confirm: None,
             toasts: Vec::new(),
             hits: Vec::new(),
@@ -302,12 +311,17 @@ impl App {
 
     fn open_selected(&mut self) -> Option<Effect> {
         let (screen, _, _, available) = Screen::ALL[self.home_selected];
-        if available {
-            self.open_tool(screen);
-        } else {
+        if !available {
             self.notify(Severity::Info, "Em breve.");
+            return None;
         }
-        None
+        self.open_tool(screen);
+        if screen == Screen::Discover {
+            self.discovering = true;
+            Some(Effect::Discover)
+        } else {
+            None
+        }
     }
 
     fn home_key(&mut self, key: KeyEvent) -> Option<Effect> {
@@ -382,6 +396,11 @@ impl App {
                 self.radios_view.selected = self.radios_view.selected.min(radios.len().saturating_sub(1));
                 (self.radios, self.ssids) = (radios, ssids);
             }
+            Msg::Hosts(hosts) => {
+                self.hosts_view.selected = self.hosts_view.selected.min(hosts.len().saturating_sub(1));
+                self.hosts = hosts;
+                self.discovering = false;
+            }
             Msg::Notify { text, severity, seconds } => {
                 let expires = Instant::now() + Duration::from_secs(seconds);
                 self.toasts.push(Toast { text, severity, expires });
@@ -412,9 +431,45 @@ impl App {
             match self.screen {
                 Screen::Home => self.home_key(key),
                 Screen::Router => self.main_key(key),
+                Screen::Discover => self.discover_key(key),
                 _ => None,
             }
         }
+    }
+
+    fn discover_key(&mut self, key: KeyEvent) -> Option<Effect> {
+        if key.modifiers.contains(KeyModifiers::CONTROL) {
+            return None;
+        }
+        match key.code {
+            KeyCode::Char('q') => return Some(Effect::Quit),
+            KeyCode::Esc => self.go_home(),
+            KeyCode::Char('r') => {
+                self.discovering = true;
+                return Some(Effect::Discover);
+            }
+            KeyCode::Up | KeyCode::Down | KeyCode::PageUp | KeyCode::PageDown | KeyCode::Home | KeyCode::End => {
+                self.navigate_hosts(key.code);
+            }
+            _ => {}
+        }
+        None
+    }
+
+    fn navigate_hosts(&mut self, code: KeyCode) {
+        let view = &mut self.hosts_view;
+        let last = self.hosts.len().saturating_sub(1);
+        let row = view.selected;
+        view.selected = match code {
+            KeyCode::Up => row.saturating_sub(1),
+            KeyCode::Down => row + 1,
+            KeyCode::PageUp => row.saturating_sub(view.page.max(1)),
+            KeyCode::PageDown => row + view.page.max(1),
+            KeyCode::Home => 0,
+            KeyCode::End => last,
+            _ => row,
+        }
+        .min(last);
     }
 
     fn login_key(&mut self, key: KeyEvent) -> Option<Effect> {

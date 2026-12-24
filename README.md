@@ -26,8 +26,8 @@ Para rodar a partir do código: `cargo run`.
 
 ## Tela inicial
 
-A TUI abre num menu de ferramentas. O Roteador é o admin; as demais entram nas próximas fases
-(Descoberta, Tráfego, Ofensivo).
+A TUI abre num menu de ferramentas. O Roteador é o admin; Tráfego e Ofensivo entram nas
+próximas fases.
 
 | Tecla | Ação |
 | --- | --- |
@@ -40,6 +40,8 @@ A TUI abre num menu de ferramentas. O Roteador é o admin; as demais entram nas 
 
 - **Dispositivos**: quem está na rede, com sinal, velocidade, tempo de conexão e **fabricante
   pelo MAC** (Apple, Xiaomi, TP-Link...). Permite testar ping e bloquear por MAC.
+- **Descoberta**: quem está na sub-rede local (tabela ARP + ping sweep), com IP, MAC e
+  fabricante.
 - **Conexão**: sinal da fibra, estado das WANs, CPU, memória e tempo ligado.
 - **Wi-Fi**: redes e rádios de 2,4 e 5 GHz, com liga e desliga.
 
@@ -89,10 +91,13 @@ claude mcp add --scope user minerouter -- minerouter mcp
 | Ferramenta | Tipo |
 | --- | --- |
 | `list_devices`, `connection_status`, `wifi_status`, `ping_device` | leitura |
+| `discover_hosts`, `scan_ports`, `banner` | descoberta (leitura) |
 | `generate_wordlist`, `crack_hash` | leitura (offline) |
 | `block_device`, `unblock_device`, `set_wifi_radio`, `reboot_router` | altera o roteador |
 | `brute_force_login` | testa senha ao vivo (ssh/telnet/ftp) |
 
+- `discover_hosts` lista os hosts da rede local (ARP + ping) com fabricante; `scan_ports`
+  varre portas abertas (TCP connect); `banner` lê o banner de um serviço.
 - `generate_wordlist` gera candidatos de senha a partir de palavras-chave (nome do mercado,
   cidade...), para provar senha fraca.
 - `crack_hash` quebra hash offline com o hashcat; `brute_force_login` testa ao vivo com o hydra.

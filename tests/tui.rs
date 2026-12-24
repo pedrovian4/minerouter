@@ -166,9 +166,17 @@ fn home_opens_the_router_and_esc_returns() {
     assert_eq!(app.screen, Screen::Home);
     assert!(app.login.is_none());
 
-    // Ferramentas futuras avisam "em breve" em vez de abrir.
+    // Descoberta agora abre e dispara uma varredura.
     press(&mut app, KeyCode::Down);
-    press(&mut app, KeyCode::Enter);
+    assert_eq!(press(&mut app, KeyCode::Enter), Some(Effect::Discover));
+    assert_eq!(app.screen, Screen::Discover);
+    assert!(app.discovering);
+
+    // Voltar e tentar uma ferramenta ainda não disponível avisa "em breve".
+    press(&mut app, KeyCode::Esc);
+    press(&mut app, KeyCode::Down); // Tráfego
+    press(&mut app, KeyCode::Down); // Ofensivo
+    assert_eq!(press(&mut app, KeyCode::Enter), None);
     assert_eq!(app.screen, Screen::Home);
     assert!(app.toasts.iter().any(|t| t.text.contains("Em breve")));
 }
