@@ -20,9 +20,21 @@ cargo install --git ssh://git@github.com/pedrovian4/minerouter minerouter
 minerouter
 ```
 
-A instalação cria também o `mr`, um atalho para o mesmo programa: `mr`, `mr mcp` e `mr remote`.
+A instalação cria também o `mr`, um atalho para o mesmo programa: `mr`, `mr mcp`, `mr remote` e
+`mr setup`.
 
 Para rodar a partir do código: `cargo run`.
+
+## Configuração
+
+Para capturar tráfego (`top_talkers`) sem precisar de root toda vez, conceda a capability ao
+tcpdump uma única vez (o sudo pede a sua senha):
+
+```bash
+minerouter setup
+```
+
+Isso roda `sudo setcap cap_net_raw,cap_net_admin+eip $(which tcpdump)`.
 
 ## Tela inicial
 

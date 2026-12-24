@@ -14,6 +14,7 @@ pub mod remote;
 pub mod runner;
 pub mod services;
 pub mod settings;
+pub mod setup;
 pub mod snmp;
 pub mod ui;
 pub mod wireless;

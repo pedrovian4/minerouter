@@ -30,6 +30,8 @@ enum Command {
         #[arg(long)]
         qr_url: Option<String>,
     },
+    /// Configura o ambiente: concede a capability de captura ao tcpdump (pede a senha do sudo)
+    Setup,
 }
 
 #[tokio::main]
@@ -39,6 +41,7 @@ pub async fn main() {
         Some(Command::Remote { bind, token, qr_url }) => {
             crate::remote::serve_remote(Arc::new(SystemStore), &bind, token.as_deref(), qr_url.as_deref()).await
         }
+        Some(Command::Setup) => crate::setup::setup().await,
         None => crate::runner::run().await,
     };
     if let Err(e) = &result {

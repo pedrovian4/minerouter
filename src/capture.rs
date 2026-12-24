@@ -38,9 +38,9 @@ pub async fn top_talkers(iface: &str, count: u32) -> Result<Vec<Flow>, String> {
         .await
         .map_err(|e| {
             if e.kind() == std::io::ErrorKind::NotFound {
-                "tcpdump não encontrado.".to_string()
+                "tcpdump não encontrado. Instale: sudo apt install tcpdump".to_string()
             } else if e.kind() == std::io::ErrorKind::PermissionDenied {
-                "tcpdump precisa de root (ou CAP_NET_RAW).".to_string()
+                "tcpdump sem permissão de captura. Rode `minerouter setup` (pede a senha do sudo).".to_string()
             } else {
                 format!("tcpdump falhou: {e}")
             }
@@ -48,7 +48,12 @@ pub async fn top_talkers(iface: &str, count: u32) -> Result<Vec<Flow>, String> {
 
     if !output.status.success() {
         let detail = String::from_utf8_lossy(&output.stderr).trim().to_string();
-        return Err(if detail.is_empty() { "tcpdump falhou (root?)".to_string() } else { detail });
+        let hint = if detail.contains("You don't have permission") || detail.contains("Operation not permitted") {
+            " — rode `minerouter setup` (pede a senha do sudo)."
+        } else {
+            ""
+        };
+        return Err(format!("tcpdump falhou: {detail}{hint}"));
     }
 
     let bytes = std::fs::read(&file).unwrap_or_default();
