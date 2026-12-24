@@ -1,19 +1,28 @@
-# ont-tui
+# minerouter
 
 ![A TUI em uso: login, lista de aparelhos, busca, ping, bloqueio, conexão e Wi-Fi](docs/tui.gif)
 
-Gerencie o roteador pelo terminal, sem abrir o painel web. Feito para o Huawei
-EG8145X6-10 (firmware V5R023). Outros modelos Huawei com a mesma interface podem
-funcionar, mas não foram testados.
+Gerencie o roteador pelo terminal, sem abrir o painel web.
+
+A ideia é atender vários roteadores. Por enquanto só há um:
+
+| Roteador | Situação |
+| --- | --- |
+| Huawei EG8145X6-10 (firmware V5R023) | funciona |
+| Outros Huawei com a mesma interface | podem funcionar, não testados |
 
 ## Instalação
 
+Precisa do [Rust](https://rustup.rs) 1.89 ou mais novo, em Linux ou macOS.
+
 ```bash
-uv tool install git+ssh://git@github.com/pedrovian4/ont-tui
-ont-tui
+cargo install --git ssh://git@github.com/pedrovian4/minerouter minerouter
+minerouter
 ```
 
-Para rodar a partir do código: `uv run ont-tui`.
+A instalação cria também o `mr`, um atalho para o mesmo programa: `mr` e `mr mcp`.
+
+Para rodar a partir do código: `cargo run`.
 
 ## O que dá para fazer
 
@@ -28,6 +37,7 @@ Para rodar a partir do código: `uv run ont-tui`.
 | `p` | ping no aparelho selecionado |
 | `b` | bloquear ou liberar |
 | `w` | ligar ou desligar o rádio (aba Wi-Fi) |
+| `←` `→` | rolar as colunas em telas estreitas |
 | `r` | atualizar |
 | `Ctrl+R` | reiniciar o roteador |
 | `q` | sair |
@@ -36,13 +46,13 @@ Bloquear, mexer no rádio e reiniciar pedem confirmação.
 
 ## MCP
 
-![Um assistente usa as ferramentas do ont-tui para achar o problema da TV e bloquear um aparelho](docs/mcp.gif)
+![Um assistente usa as ferramentas do minerouter para achar o problema da TV e bloquear um aparelho](docs/mcp.gif)
 
-`ont-tui mcp` inicia um servidor MCP por stdio, que usa o login salvo pela TUI. Entre uma
+`minerouter mcp` inicia um servidor MCP por stdio, que usa o login salvo pela TUI. Entre uma
 vez pela TUI antes de usar. No Claude Code:
 
 ```bash
-claude mcp add --scope user ont-tui -- ont-tui mcp
+claude mcp add --scope user minerouter -- minerouter mcp
 ```
 
 | Ferramenta | Tipo |
@@ -56,7 +66,7 @@ rodar sem perguntar.
 ## Login
 
 Com "Lembrar neste computador" marcado (o padrão), endereço e usuário vão para
-`~/.config/ont-tui/config.json` e a senha para o chaveiro do sistema. O painel do
+`~/.config/minerouter/config.json` e a senha para o chaveiro do sistema. O painel do
 roteador só fala HTTP, então a senha trafega sem criptografia na rede local. Use numa
 rede em que você confia.
 
@@ -71,7 +81,7 @@ aparelhos só existe no painel do repetidor.
 ## Testes
 
 ```bash
-uv run pytest
+cargo test
 ```
 
 ## Refazer os GIFs
@@ -80,7 +90,7 @@ As telas são da TUI real com aparelhos fictícios. A conversa do GIF do MCP é 
 Precisa de Chrome, ffmpeg e internet (as fontes vêm do Google Fonts).
 
 ```bash
-uv run python docs/motion/capture.py
-uv run --with playwright python docs/motion/render.py tui
-uv run --with playwright python docs/motion/render.py mcp
+cargo run -p motion -- capture
+cargo run -p motion -- gif tui
+cargo run -p motion -- gif mcp
 ```
