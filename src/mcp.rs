@@ -96,10 +96,12 @@ struct DeviceView {
     blocked: bool,
     rssi_dbm: Option<i32>,
     connected_hours_minutes: String,
+    vendor: Option<String>,
 }
 
 impl From<Device> for DeviceView {
     fn from(d: Device) -> Self {
+        let vendor = d.vendor();
         Self {
             name: if d.name.is_empty() { d.kind } else { d.name },
             mac: d.mac,
@@ -109,6 +111,7 @@ impl From<Device> for DeviceView {
             blocked: d.blocked,
             rssi_dbm: d.rssi,
             connected_hours_minutes: d.connected,
+            vendor,
         }
     }
 }
