@@ -1,0 +1,37 @@
+# Esta pasta guarda o levantamento em Markdown (vai para o repositório).
+# Tudo que for evidência, captura ou artefato de teste NUNCA sobe.
+
+# Capturas de tráfego
+*.pcap
+*.pcapng
+*.cap
+*.etl
+*.snoop
+
+# Saídas de ferramentas (escaneamento, enumeração, dumps)
+scans/
+captures/
+dumps/
+evidence/
+output/
+nmap/
+*.gnmap
+*.xml.out
+
+# Credenciais, chaves e segredos
+*.key
+*.pem
+*.crt
+*.secret
+*.env
+secrets/
+wordlists/
+*.hccapx
+*.22000
+*.16800
+
+# Logs e temporários
+*.log
+*.tmp
+tmp/
+.DS_Store

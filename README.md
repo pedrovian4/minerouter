@@ -1,23 +1,49 @@
-# ont-tui
+# minerouter
 
-![A TUI em uso: login, lista de aparelhos, busca, ping, bloqueio, conexão e Wi-Fi](docs/tui.gif)
+![A TUI em uso: menu, lista de aparelhos, busca, ping, bloqueio, conexão e Wi-Fi](docs/tui.gif)
 
-Gerencie o roteador pelo terminal, sem abrir o painel web. Feito para o Huawei
-EG8145X6-10 (firmware V5R023). Outros modelos Huawei com a mesma interface podem
-funcionar, mas não foram testados.
+Gerencie e teste a rede pelo terminal, sem abrir o painel web.
+
+A ideia é atender vários roteadores. Por enquanto só há um:
+
+| Roteador | Situação |
+| --- | --- |
+| Huawei EG8145X6-10 (firmware V5R023) | funciona |
+| Outros Huawei com a mesma interface | podem funcionar, não testados |
 
 ## Instalação
 
+Precisa do [Rust](https://rustup.rs) 1.89 ou mais novo, em Linux ou macOS.
+
 ```bash
-uv tool install git+ssh://git@github.com/pedrovian4/ont-tui
-ont-tui
+cargo install --git ssh://git@github.com/pedrovian4/minerouter minerouter
+minerouter
 ```
 
-Para rodar a partir do código: `uv run ont-tui`.
+A instalação cria também o `mr`, um atalho para o mesmo programa: `mr`, `mr mcp` e `mr remote`.
+
+Para rodar a partir do código: `cargo run`.
+
+## Tela inicial
+
+A TUI abre num menu de ferramentas: Roteador (admin), Descoberta, Tráfego e Ofensivo.
+
+| Tecla | Ação |
+| --- | --- |
+| `↑` `↓` | escolher a ferramenta |
+| `Enter` | abrir |
+| `1`..`4` | abrir direto |
+| `q` | sair |
 
 ## O que dá para fazer
 
-- **Dispositivos**: quem está na rede, com sinal, velocidade e tempo de conexão. Permite testar ping e bloquear por MAC.
+- **Dispositivos**: quem está na rede, com sinal, velocidade, tempo de conexão e **fabricante
+  pelo MAC** (Apple, Xiaomi, TP-Link...). Permite testar ping e bloquear por MAC.
+- **Descoberta**: quem está na sub-rede local (tabela ARP + ping sweep), com IP, MAC e
+  fabricante.
+- **Tráfego**: captura pacotes e mostra os maiores emissores por MAC (top talkers).
+- **Ofensivo**: os alvos da rede para teste de segurança. Ações (ARP spoof, deauth) saem pelo
+  MCP e exigem root.
 - **Conexão**: sinal da fibra, estado das WANs, CPU, memória e tempo ligado.
 - **Wi-Fi**: redes e rádios de 2,4 e 5 GHz, com liga e desliga.
 
@@ -28,27 +54,63 @@ Para rodar a partir do código: `uv run ont-tui`.
 | `p` | ping no aparelho selecionado |
 | `b` | bloquear ou liberar |
 | `w` | ligar ou desligar o rádio (aba Wi-Fi) |
+| `←` `→` | rolar as colunas em telas estreitas |
 | `r` | atualizar |
+| `Esc` | voltar ao menu |
 | `Ctrl+R` | reiniciar o roteador |
 | `q` | sair |
 
 Bloquear, mexer no rádio e reiniciar pedem confirmação.
 
-## MCP
+## Acesso pelo celular
 
-![Um assistente usa as ferramentas do ont-tui para achar o problema da TV e bloquear um aparelho](docs/mcp.gif)
-
-`ont-tui mcp` inicia um servidor MCP por stdio, que usa o login salvo pela TUI. Entre uma
-vez pela TUI antes de usar. No Claude Code:
+`minerouter remote` serve o MCP por HTTP, para usar pelo celular (veja o app
+[minerouter-app](https://github.com/pedrovian4/minerouter-app)).
 
 ```bash
-claude mcp add --scope user ont-tui -- ont-tui mcp
+minerouter remote --bind 100.101.102.103:4000
+```
+
+Autentica por `Authorization: Bearer <token>`. O token vem de `--token`, da env
+`MINEROUTER_TOKEN`, ou é gerado e impresso. Quando o endereço é alcançável pelo celular, um
+**QR code** é impresso com a conexão (URL + token): escaneie com o app para configurar sem
+digitar nada.
+
+O transporte criptografado fica por conta de um túnel (Tailscale/WireGuard). Não exponha a
+porta na internet: o servidor deve ficar dentro do túnel.
+
+## MCP
+
+![Um assistente usa as ferramentas do minerouter para achar o problema da TV e bloquear um aparelho](docs/mcp.gif)
+
+`minerouter mcp` inicia um servidor MCP por stdio, que usa o login salvo pela TUI. Entre
+uma vez pela TUI antes de usar. No Claude Code:
+
+```bash
+claude mcp add --scope user minerouter -- minerouter mcp
 ```
 
 | Ferramenta | Tipo |
 | --- | --- |
 | `list_devices`, `connection_status`, `wifi_status`, `ping_device` | leitura |
+| `discover_hosts`, `scan_ports`, `banner` | descoberta (leitura) |
+| `snmp_get`, `snmp_walk` | roteadores por SNMP (leitura) |
+| `top_talkers` | tráfego (leitura, exige root) |
+| `generate_wordlist`, `crack_hash` | leitura (offline) |
 | `block_device`, `unblock_device`, `set_wifi_radio`, `reboot_router` | altera o roteador |
+| `brute_force_login` | testa senha ao vivo (ssh/telnet/ftp) |
+| `arp_spoof` | MITM por ARP spoof (exige root) |
+| `list_aps`, `deauth` | Wi-Fi ofensivo (exige modo monitor) |
+
+- `discover_hosts` lista os hosts da rede local (ARP + ping) com fabricante; `scan_ports`
+  varre portas abertas (TCP connect); `banner` lê o banner de um serviço.
+- `snmp_get`/`snmp_walk` falam com qualquer roteador que exponha SNMP v1/v2c (community
+  string `public`/`private`), para monitorar tráfego (IF-MIB) e ler modelo/firmware.
+- `top_talkers` captura pacotes com o tcpdump e lista os maiores emissores por MAC.
+- `generate_wordlist` gera candidatos de senha a partir de palavras-chave (nome do mercado,
+  cidade...), para provar senha fraca.
+- `crack_hash` quebra hash offline com o hashcat; `brute_force_login` testa ao vivo com o hydra.
+  Ambos precisam dos binários instalados.
 
 No MCP a confirmação fica por conta do cliente. Não libere as ferramentas de escrita para
 rodar sem perguntar.
@@ -56,7 +118,7 @@ rodar sem perguntar.
 ## Login
 
 Com "Lembrar neste computador" marcado (o padrão), endereço e usuário vão para
-`~/.config/ont-tui/config.json` e a senha para o chaveiro do sistema. O painel do
+`~/.config/minerouter/config.json` e a senha para o chaveiro do sistema. O painel do
 roteador só fala HTTP, então a senha trafega sem criptografia na rede local. Use numa
 rede em que você confia.
 
@@ -71,7 +133,7 @@ aparelhos só existe no painel do repetidor.
 ## Testes
 
 ```bash
-uv run pytest
+cargo test
 ```
 
 ## Refazer os GIFs
@@ -80,7 +142,7 @@ As telas são da TUI real com aparelhos fictícios. A conversa do GIF do MCP é 
 Precisa de Chrome, ffmpeg e internet (as fontes vêm do Google Fonts).
 
 ```bash
-uv run python docs/motion/capture.py
-uv run --with playwright python docs/motion/render.py tui
-uv run --with playwright python docs/motion/render.py mcp
+cargo run -p motion -- capture
+cargo run -p motion -- gif tui
+cargo run -p motion -- gif mcp
 ```

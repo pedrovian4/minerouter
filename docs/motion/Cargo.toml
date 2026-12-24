@@ -1,0 +1,13 @@
+[package]
+name = "motion"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+anyhow = "1"
+headless_chrome = "1"
+minerouter = { path = "../.." }
+ratatui = "0.30"
+crossterm = "0.29"
+serde_json = "1"
