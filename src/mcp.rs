@@ -184,6 +184,77 @@ pub struct WordlistParams {
     symbols: bool,
 }
 
+#[derive(Clone, Copy, Deserialize, JsonSchema)]
+#[schemars(inline)]
+enum HashType {
+    #[serde(rename = "md5")]
+    Md5,
+    #[serde(rename = "sha1")]
+    Sha1,
+    #[serde(rename = "sha256")]
+    Sha256,
+    #[serde(rename = "ntlm")]
+    Ntlm,
+}
+
+impl HashType {
+    fn mode(self) -> u16 {
+        match self {
+            Self::Md5 => 0,
+            Self::Sha1 => 100,
+            Self::Sha256 => 1400,
+            Self::Ntlm => 1000,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Deserialize, JsonSchema)]
+#[schemars(inline)]
+enum BruteProtocol {
+    #[serde(rename = "ssh")]
+    Ssh,
+    #[serde(rename = "telnet")]
+    Telnet,
+    #[serde(rename = "ftp")]
+    Ftp,
+}
+
+impl BruteProtocol {
+    fn scheme(self) -> &'static str {
+        match self {
+            Self::Ssh => "ssh",
+            Self::Telnet => "telnet",
+            Self::Ftp => "ftp",
+        }
+    }
+}
+
+#[derive(Deserialize, JsonSchema)]
+pub struct CrackParams {
+    /// Hash a quebrar.
+    hash: String,
+    hash_type: HashType,
+    /// Palavras-chave para montar a wordlist (nome do mercado, cidade, marca...).
+    keywords: Vec<String>,
+    /// Anos para combinar. Vazio = sem ano.
+    #[serde(default)]
+    years: Vec<u16>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+pub struct BruteParams {
+    /// Alvo (IP ou host).
+    target: String,
+    protocol: BruteProtocol,
+    /// Nome de usuário a testar (ex.: admin, root).
+    username: String,
+    /// Palavras-chave para montar a wordlist.
+    keywords: Vec<String>,
+    /// Anos para combinar.
+    #[serde(default)]
+    years: Vec<u16>,
+}
+
 #[derive(Clone)]
 pub struct Server {
     connection: Arc<Connection>,
@@ -254,6 +325,44 @@ impl Server {
         let truncated = passwords.len() > MAX_RETURNED;
         let shown: Vec<&String> = passwords.iter().take(MAX_RETURNED).collect();
         data(Ok(json!({ "count": passwords.len(), "truncated": truncated, "passwords": shown })))
+    }
+
+    /// Quebra um hash offline com o hashcat, usando uma wordlist gerada das palavras-chave.
+    #[tool(annotations(read_only_hint = true, open_world_hint = false))]
+    async fn crack_hash(&self, Parameters(p): Parameters<CrackParams>) -> CallToolResult {
+        let options = WordlistOptions { years: p.years, ..Default::default() };
+        let passwords = password::generate_wordlist(&p.keywords, &options);
+        let result = password::crack_hash(&p.hash, p.hash_type.mode(), &passwords).await;
+        message(match result {
+            Ok(Some(found)) => Ok(format!("Senha encontrada: {found}")),
+            Ok(None) => Ok(format!("Não quebrou com {} candidatos.", passwords.len())),
+            Err(e) => Err(e),
+        })
+    }
+
+    /// Testa senha fraca ao vivo contra um serviço (ssh, telnet, ftp), via hydra.
+    #[tool(annotations(
+        read_only_hint = false,
+        destructive_hint = true,
+        idempotent_hint = true,
+        open_world_hint = false
+    ))]
+    async fn brute_force_login(&self, Parameters(p): Parameters<BruteParams>) -> CallToolResult {
+        const MAX: usize = 500;
+        let options = WordlistOptions { years: p.years, ..Default::default() };
+        let passwords = password::generate_wordlist(&p.keywords, &options);
+        let total = passwords.len();
+        let limited: Vec<String> = passwords.into_iter().take(MAX).collect();
+        let tested = limited.len();
+        let result = password::brute_force(p.protocol.scheme(), &p.target, &p.username, &limited).await;
+        message(match result {
+            Ok(Some(found)) => Ok(format!("Senha encontrada para {} em {}: {found}", p.username, p.target)),
+            Ok(None) if total > MAX => Ok(format!(
+                "Nenhuma das {tested} senhas testadas funcionou (a wordlist tinha {total}; limitado a {MAX})."
+            )),
+            Ok(None) => Ok(format!("Nenhuma das {tested} senhas testadas funcionou.")),
+            Err(e) => Err(e),
+        })
     }
 
     /// Bloqueia um aparelho por MAC. Bloquear um repetidor pode derrubar quem está atrás dele.
