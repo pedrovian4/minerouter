@@ -30,7 +30,7 @@ async fn tools_block_and_logout() {
     let fake = FakeRouter::start().await;
     let (server, client) = start(MemoryStore::with(&fake.host, PASSWORD)).await;
     let tools = client.list_all_tools().await.unwrap();
-    assert_eq!(tools.len(), 14);
+    assert_eq!(tools.len(), 16);
     for tool in &tools {
         let read = [
             "list_devices",
@@ -42,6 +42,8 @@ async fn tools_block_and_logout() {
             "discover_hosts",
             "scan_ports",
             "banner",
+            "snmp_get",
+            "snmp_walk",
         ]
         .contains(&&*tool.name);
         let hints = tool.annotations.as_ref().unwrap();
