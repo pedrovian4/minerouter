@@ -41,6 +41,13 @@ const DISCOVER_FOOTER: [(&str, &str, KeyCode, KeyModifiers); 4] = [
     ("q", "Sair", KeyCode::Char('q'), KeyModifiers::NONE),
 ];
 
+const TRAFFIC_FOOTER: [(&str, &str, KeyCode, KeyModifiers); 4] = [
+    ("r", "Capturar", KeyCode::Char('r'), KeyModifiers::NONE),
+    ("↑↓", "Navegar", KeyCode::Up, KeyModifiers::NONE),
+    ("Esc", "Voltar", KeyCode::Esc, KeyModifiers::NONE),
+    ("q", "Sair", KeyCode::Char('q'), KeyModifiers::NONE),
+];
+
 fn duration(seconds: u64) -> String {
     let (days, hours, minutes) = (seconds / 86400, seconds % 86400 / 3600, seconds % 3600 / 60);
     if days > 0 { format!("{days}d {hours}h {minutes}min") } else { format!("{hours}h {minutes}min") }
@@ -96,7 +103,8 @@ pub fn draw(app: &mut App, frame: &mut Frame) {
             }
         }
         Screen::Discover => draw_discover(app, frame),
-        Screen::Traffic | Screen::Offensive => {
+        Screen::Traffic => draw_traffic(app, frame),
+        Screen::Offensive => {
             frame.render_widget(Paragraph::new("Em breve.").alignment(Alignment::Center), frame.area());
         }
     }
@@ -271,6 +279,35 @@ fn draw_discover(app: &mut App, frame: &mut Frame) {
     draw_table(&["IP", "MAC", "Fabricante"], rows, 1, Some(&mut app.hosts_view), table, &mut app.hits, frame);
 
     draw_footer(&DISCOVER_FOOTER, footer, &mut app.hits, frame);
+}
+
+fn draw_traffic(app: &mut App, frame: &mut Frame) {
+    let [header, body, footer] =
+        Layout::vertical([Constraint::Length(1), Constraint::Fill(1), Constraint::Length(1)]).areas(frame.area());
+
+    let title = Line::from(vec![Span::raw("minerouter"), Span::styled(" — tráfego", MUTED)]);
+    frame.render_widget(Block::new().style(Style::new().bg(PANEL)), header);
+    frame.render_widget(title.alignment(Alignment::Center), header);
+
+    let [hint, table] = Layout::vertical([Constraint::Length(1), Constraint::Fill(1)]).areas(body);
+    let status = if app.capturing { "Capturando..." } else { " " };
+    frame.render_widget(Line::styled(status, MUTED), hint);
+
+    let rows = app
+        .flows
+        .iter()
+        .map(|f| {
+            vec![
+                Span::raw(f.mac.clone()),
+                Span::raw(f.ip.clone()),
+                Span::raw(format!("{} B", f.bytes)),
+                Span::raw(f.packets.to_string()),
+            ]
+        })
+        .collect();
+    draw_table(&["MAC", "IP", "Bytes", "Pacotes"], rows, 1, Some(&mut app.flows_view), table, &mut app.hits, frame);
+
+    draw_footer(&TRAFFIC_FOOTER, footer, &mut app.hits, frame);
 }
 
 fn draw_tabs(active: Tab, area: Rect, hits: &mut Vec<(Rect, Hit)>, frame: &mut Frame) {

@@ -5,6 +5,7 @@ use std::time::{Duration, Instant};
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use ratatui::layout::{Position, Rect};
 
+use crate::capture::Flow;
 use crate::client::{Device, Radio, Ssid, Status, Wan};
 use crate::discover::Host;
 use crate::settings::Login;
@@ -16,6 +17,7 @@ pub enum Effect {
     Load,
     Ping { name: String, ip: String },
     Discover,
+    Capture,
     Write(Write),
 }
 
@@ -43,6 +45,7 @@ pub enum Msg {
     Wans(Vec<Wan>),
     Wifi(Vec<Radio>, Vec<Ssid>),
     Hosts(Vec<Host>),
+    Flows(Vec<Flow>),
     Notify { text: String, severity: Severity, seconds: u64 },
 }
 
@@ -213,7 +216,7 @@ impl Screen {
     pub const ALL: [(Self, &'static str, &'static str, bool); 4] = [
         (Self::Router, "Roteador", "gerenciar o admin do roteador", true),
         (Self::Discover, "Descoberta", "quem e o quê está na rede", true),
-        (Self::Traffic, "Tráfego", "vazão e captura de pacotes", false),
+        (Self::Traffic, "Tráfego", "vazão e captura de pacotes", true),
         (Self::Offensive, "Ofensivo", "varredura, MITM e Wi-Fi", false),
     ];
 }
@@ -236,10 +239,13 @@ pub struct App {
     pub ssids: Vec<Ssid>,
     pub hosts: Vec<Host>,
     pub discovering: bool,
+    pub flows: Vec<Flow>,
+    pub capturing: bool,
     pub devices_view: TableView,
     pub wans_view: TableView,
     pub radios_view: TableView,
     pub hosts_view: TableView,
+    pub flows_view: TableView,
     pub confirm: Option<Confirm>,
     pub toasts: Vec<Toast>,
     /// Áreas clicáveis, refeitas a cada desenho. A última é a que está por cima.
@@ -264,10 +270,13 @@ impl App {
             ssids: Vec::new(),
             hosts: Vec::new(),
             discovering: false,
+            flows: Vec::new(),
+            capturing: false,
             devices_view: TableView::default(),
             wans_view: TableView::default(),
             radios_view: TableView::default(),
             hosts_view: TableView::default(),
+            flows_view: TableView::default(),
             confirm: None,
             toasts: Vec::new(),
             hits: Vec::new(),
@@ -316,11 +325,16 @@ impl App {
             return None;
         }
         self.open_tool(screen);
-        if screen == Screen::Discover {
-            self.discovering = true;
-            Some(Effect::Discover)
-        } else {
-            None
+        match screen {
+            Screen::Discover => {
+                self.discovering = true;
+                Some(Effect::Discover)
+            }
+            Screen::Traffic => {
+                self.capturing = true;
+                Some(Effect::Capture)
+            }
+            _ => None,
         }
     }
 
@@ -401,6 +415,11 @@ impl App {
                 self.hosts = hosts;
                 self.discovering = false;
             }
+            Msg::Flows(flows) => {
+                self.flows_view.selected = self.flows_view.selected.min(flows.len().saturating_sub(1));
+                self.flows = flows;
+                self.capturing = false;
+            }
             Msg::Notify { text, severity, seconds } => {
                 let expires = Instant::now() + Duration::from_secs(seconds);
                 self.toasts.push(Toast { text, severity, expires });
@@ -432,9 +451,29 @@ impl App {
                 Screen::Home => self.home_key(key),
                 Screen::Router => self.main_key(key),
                 Screen::Discover => self.discover_key(key),
+                Screen::Traffic => self.traffic_key(key),
                 _ => None,
             }
         }
+    }
+
+    fn traffic_key(&mut self, key: KeyEvent) -> Option<Effect> {
+        if key.modifiers.contains(KeyModifiers::CONTROL) {
+            return None;
+        }
+        match key.code {
+            KeyCode::Char('q') => return Some(Effect::Quit),
+            KeyCode::Esc => self.go_home(),
+            KeyCode::Char('r') => {
+                self.capturing = true;
+                return Some(Effect::Capture);
+            }
+            KeyCode::Up | KeyCode::Down | KeyCode::PageUp | KeyCode::PageDown | KeyCode::Home | KeyCode::End => {
+                Self::navigate_table(&mut self.flows_view, self.flows.len(), key.code);
+            }
+            _ => {}
+        }
+        None
     }
 
     fn discover_key(&mut self, key: KeyEvent) -> Option<Effect> {
@@ -449,16 +488,15 @@ impl App {
                 return Some(Effect::Discover);
             }
             KeyCode::Up | KeyCode::Down | KeyCode::PageUp | KeyCode::PageDown | KeyCode::Home | KeyCode::End => {
-                self.navigate_hosts(key.code);
+                Self::navigate_table(&mut self.hosts_view, self.hosts.len(), key.code);
             }
             _ => {}
         }
         None
     }
 
-    fn navigate_hosts(&mut self, code: KeyCode) {
-        let view = &mut self.hosts_view;
-        let last = self.hosts.len().saturating_sub(1);
+    fn navigate_table(view: &mut TableView, len: usize, code: KeyCode) {
+        let last = len.saturating_sub(1);
         let row = view.selected;
         view.selected = match code {
             KeyCode::Up => row.saturating_sub(1),
