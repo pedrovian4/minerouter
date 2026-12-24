@@ -16,6 +16,8 @@ Cada arquivo condensa um domínio. O último mapeia tudo para a arquitetura atua
 | [05-extracao-de-dados.md](05-extracao-de-dados.md) | Colheita de credenciais, análise de PCAP, exfiltração |
 | [06-roteadores-e-protocolos.md](06-roteadores-e-protocolos.md) | TR-069, SNMP, UPnP, mDNS e outros acessos a roteadores |
 | [07-arquitetura-da-solucao.md](07-arquitetura-da-solucao.md) | Como isso vira código no minerouter (TUI + MCP) |
+| [08-plano-de-implementacao.md](08-plano-de-implementacao.md) | Fases de implementação, fluxo da TUI, worktrees |
+| [09-ataques-de-senha.md](09-ataques-de-senha.md) | Força bruta online, quebra offline, geração de wordlist |
 
 ## Superfície de ataque → técnica → ferramenta de referência
 
@@ -28,6 +30,9 @@ Cada arquivo condensa um domínio. O último mapeia tudo para a arquitetura atua
 | Nomes locais | LLMNR/NBT-NS/WPAD | `responder` | `pnet` (UDP 5355/137) |
 | Wi-Fi | Deauth, handshake, PMKID | `aircrack-ng`, `hcxdumptool` | `pcap` (radiotap) |
 | Roteador | TR-069, SNMP, UPnP | `snmpenum`, `upnp` | `mdns-sd`, crates `snmp`/`upnp` |
+| Senha fraca | Geração de wordlist por palavras-chave | `hashcat --stdout`, rules | motor próprio (puro) |
+| Hash | Quebra offline (GPU/CPU) | `hashcat`, `john` | subprocesso |
+| Autenticação | Força bruta online | `hydra` | `reqwest` + adapter de roteador |
 
 ## Escopo e responsabilidade
 

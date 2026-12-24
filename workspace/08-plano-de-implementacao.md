@@ -76,6 +76,7 @@ src/
   wireless.rs    monitor mode, deauth, handshake/PMKID                 (04)
   harvest.rs     credenciais em claro, enumeração, PCAP                (05)
   router/        trait Router + adapters (http, snmp, upnp, ssh)       (06)
+  password.rs    geração de wordlist, quebra offline, força bruta      (09)
 ```
 
 `net.rs` vira o ponto comum de E/S de baixo nível (além de `ping`, helpers de pacote cru,
@@ -94,6 +95,7 @@ passivo e reversível primeiro; o que interfere na rede do cliente, por último.
 | 3 | `fase-3-trafego` | `capture.rs`: captura + dissecação + top talkers; tela + MCP | passivo |
 | 4 | `fase-4-ofensivo` | port scan + `mitm.rs` (ARP/DNS spoof, com restauração) | ativo |
 | 5 | `fase-5-wireless` | `wireless.rs`: monitor mode, deauth, handshake/PMKID | ativo |
+| 6 | `fase-6-senhas` | `password.rs`: `generate_wordlist` (puro), `crack_hash` (offline), `brute_force_login` (online, com proteção de lockout) | ativo |
 
 ## Ferramentas MCP por fase
 
@@ -105,6 +107,7 @@ passivo e reversível primeiro; o que interfere na rede do cliente, por último.
 | 3 | `capture_packets`, `traffic_stats` |
 | 4 | `arp_spoof_start/stop`, `dns_spoof` |
 | 5 | `list_aps`, `deauth`, `capture_handshake` |
+| 6 | `generate_wordlist`, `crack_hash`, `brute_force_login` |
 
 ## Guardrails (valem em todas as fases)
 
@@ -113,6 +116,8 @@ passivo e reversível primeiro; o que interfere na rede do cliente, por último.
 3. Limite de taxa em scan; contagem máxima em deauth.
 4. Privilégio declarado (root para captura/pacote cru/monitor).
 5. Capturas, hashes e dumps só na pasta ignorada (`.gitignore` já cobre).
+6. Força bruta online com taxa, pausa e **detecção de lockout** (o Huawei bloqueia após 3
+   erros): parar e avisar antes de derrubar o painel do cliente.
 
 ## Convenções a manter
 
