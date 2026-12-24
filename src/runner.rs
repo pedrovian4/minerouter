@@ -35,6 +35,7 @@ pub struct Runner {
     load: Option<JoinHandle<()>>,
     ping: Option<JoinHandle<()>>,
     discover: Option<JoinHandle<()>>,
+    capture: Option<JoinHandle<()>>,
     /// Login e escritas: não podem ser cortados no meio quando a TUI fecha.
     pending: JoinSet<()>,
 }
@@ -47,7 +48,7 @@ fn replace(slot: &mut Option<JoinHandle<()>>, task: JoinHandle<()>) {
 
 impl Runner {
     pub fn new(store: Arc<dyn Store>, tx: UnboundedSender<Event>) -> Self {
-        Self { store, tx, router: None, load: None, ping: None, discover: None, pending: JoinSet::new() }
+        Self { store, tx, router: None, load: None, ping: None, discover: None, capture: None, pending: JoinSet::new() }
     }
 
     pub fn event(&mut self, event: Event, app: &mut App) {
@@ -86,6 +87,20 @@ impl Runner {
                     let _ = tx.send(Event::App(Msg::Hosts(hosts)));
                 }),
             ),
+            Effect::Capture => replace(
+                &mut self.capture,
+                tokio::spawn(async move {
+                    let Some(iface) = crate::net::default_interface() else {
+                        let _ = tx.send(Event::App(Msg::notify(Severity::Error, "Sem interface de rede ativa.")));
+                        return;
+                    };
+                    let msg = match crate::capture::top_talkers(&iface, 100).await {
+                        Ok(flows) => Msg::Flows(flows),
+                        Err(e) => Msg::notify(Severity::Error, e),
+                    };
+                    let _ = tx.send(Event::App(msg));
+                }),
+            ),
             Effect::Write(write) => {
                 if let Some(router) = self.router.clone() {
                     self.pending.spawn(apply(router, write, tx));
@@ -102,7 +117,7 @@ impl Runner {
 
     /// Espera o que está em curso e encerra a sessão, mesmo a de um login recém-aceito.
     pub async fn close(&mut self, rx: &mut UnboundedReceiver<Event>) {
-        for task in [self.load.take(), self.ping.take(), self.discover.take()].into_iter().flatten() {
+        for task in [self.load.take(), self.ping.take(), self.discover.take(), self.capture.take()].into_iter().flatten() {
             task.abort();
         }
         let _ = timeout(Duration::from_secs(10), async { while self.pending.join_next().await.is_some() {} }).await;

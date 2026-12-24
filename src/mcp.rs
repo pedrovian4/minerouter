@@ -12,6 +12,7 @@ use serde_json::{Value, json};
 use tokio::signal::unix::{SignalKind, signal};
 use tokio::sync::Mutex;
 
+use crate::capture;
 use crate::client::{self, Device, Router, RouterError, normalize_mac};
 use crate::discover::{self, COMMON_PORTS};
 use crate::net::ping;
@@ -287,6 +288,16 @@ pub struct SnmpParams {
     oid: String,
 }
 
+#[derive(Deserialize, JsonSchema)]
+pub struct CaptureParams {
+    /// Interface de rede (ex.: eth0, wlan0). Vazio = a interface da rota padrão.
+    #[serde(default)]
+    iface: Option<String>,
+    /// Número de pacotes a capturar. Padrão: 100.
+    #[serde(default)]
+    count: Option<u32>,
+}
+
 #[derive(Clone)]
 pub struct Server {
     connection: Arc<Connection>,
@@ -401,6 +412,18 @@ impl Server {
                 .collect::<Vec<_>>();
             json!({ "entries": entries })
         }))
+    }
+
+    /// Captura tráfego na interface e lista os maiores emissores por MAC (top talkers).
+    #[tool(annotations(read_only_hint = true, open_world_hint = false))]
+    async fn top_talkers(&self, Parameters(p): Parameters<CaptureParams>) -> CallToolResult {
+        let iface = p.iface.filter(|i| !i.is_empty());
+        let Some(iface) = iface.or_else(crate::net::default_interface) else {
+            return failure("Sem interface: informe uma ou rode numa rede ativa.".into());
+        };
+        let count = p.count.unwrap_or(100);
+        let flows = capture::top_talkers(&iface, count).await;
+        data(flows.map(|flows| json!({ "iface": iface, "flows": flows })))
     }
 
     /// Quebra um hash offline com o hashcat, usando uma wordlist gerada das palavras-chave.

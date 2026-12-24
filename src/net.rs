@@ -13,6 +13,19 @@ pub fn default_gateway() -> String {
         .unwrap_or_else(|| FALLBACK_GATEWAY.into())
 }
 
+/// Interface da rota padrão (ex.: `eth0`), lida de `/proc/net/route`.
+pub fn default_interface() -> Option<String> {
+    std::fs::read_to_string("/proc/net/route").ok().and_then(|table| parse_interface(&table))
+}
+
+fn parse_interface(table: &str) -> Option<String> {
+    table.lines().skip(1).find_map(|line| {
+        let mut fields = line.split_whitespace();
+        let iface = fields.next()?;
+        (fields.next()? == "00000000").then(|| iface.to_string())
+    })
+}
+
 fn parse_gateway(table: &str) -> Option<String> {
     table.lines().skip(1).find_map(|line| {
         let mut fields = line.split_whitespace().skip(1);
@@ -79,5 +92,14 @@ mod tests {
                      eth0 00000000 0112A8C0 0003\n";
         assert_eq!(parse_gateway(table).as_deref(), Some("192.168.18.1"));
         assert_eq!(parse_gateway("Iface\n"), None);
+    }
+
+    #[test]
+    fn reads_default_interface() {
+        let table = "Iface Destination Gateway Flags\n\
+                     eth0 00000000 0112A8C0 0003\n\
+                     eth1 0A000000 00000000 0001\n";
+        assert_eq!(parse_interface(table).as_deref(), Some("eth0"));
+        assert_eq!(parse_interface("Iface\n"), None);
     }
 }

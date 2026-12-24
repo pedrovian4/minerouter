@@ -26,8 +26,7 @@ Para rodar a partir do código: `cargo run`.
 
 ## Tela inicial
 
-A TUI abre num menu de ferramentas. O Roteador é o admin; Tráfego e Ofensivo entram nas
-próximas fases.
+A TUI abre num menu de ferramentas. O Roteador é o admin; Ofensivo entra na próxima fase.
 
 | Tecla | Ação |
 | --- | --- |
@@ -42,6 +41,7 @@ próximas fases.
   pelo MAC** (Apple, Xiaomi, TP-Link...). Permite testar ping e bloquear por MAC.
 - **Descoberta**: quem está na sub-rede local (tabela ARP + ping sweep), com IP, MAC e
   fabricante.
+- **Tráfego**: captura pacotes e mostra os maiores emissores por MAC (top talkers).
 - **Conexão**: sinal da fibra, estado das WANs, CPU, memória e tempo ligado.
 - **Wi-Fi**: redes e rádios de 2,4 e 5 GHz, com liga e desliga.
 
@@ -93,6 +93,7 @@ claude mcp add --scope user minerouter -- minerouter mcp
 | `list_devices`, `connection_status`, `wifi_status`, `ping_device` | leitura |
 | `discover_hosts`, `scan_ports`, `banner` | descoberta (leitura) |
 | `snmp_get`, `snmp_walk` | roteadores por SNMP (leitura) |
+| `top_talkers` | tráfego (leitura, exige root) |
 | `generate_wordlist`, `crack_hash` | leitura (offline) |
 | `block_device`, `unblock_device`, `set_wifi_radio`, `reboot_router` | altera o roteador |
 | `brute_force_login` | testa senha ao vivo (ssh/telnet/ftp) |
@@ -101,6 +102,7 @@ claude mcp add --scope user minerouter -- minerouter mcp
   varre portas abertas (TCP connect); `banner` lê o banner de um serviço.
 - `snmp_get`/`snmp_walk` falam com qualquer roteador que exponha SNMP v1/v2c (community
   string `public`/`private`), para monitorar tráfego (IF-MIB) e ler modelo/firmware.
+- `top_talkers` captura pacotes com o tcpdump e lista os maiores emissores por MAC.
 - `generate_wordlist` gera candidatos de senha a partir de palavras-chave (nome do mercado,
   cidade...), para provar senha fraca.
 - `crack_hash` quebra hash offline com o hashcat; `brute_force_login` testa ao vivo com o hydra.
