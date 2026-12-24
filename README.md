@@ -107,6 +107,7 @@ claude mcp add --scope user minerouter -- minerouter mcp
 | `list_devices`, `connection_status`, `wifi_status`, `ping_device` | leitura |
 | `discover_hosts`, `scan_ports`, `banner` | descoberta (leitura) |
 | `discover_services` | mDNS/SSDP (nome que cada dispositivo se anuncia) |
+| `routing_table`, `scan_network` | rotas e varredura de sub-redes (desvio de rota) |
 | `snmp_get`, `snmp_walk` | roteadores por SNMP (leitura) |
 | `top_talkers` | tráfego (leitura, exige root) |
 | `identify_device`, `security_suggestions` | IA (DeepSeek) para identificar e sugerir testes |
@@ -123,6 +124,9 @@ claude mcp add --scope user minerouter -- minerouter mcp
 - `top_talkers` captura pacotes com o tcpdump e lista os maiores emissores por MAC.
 - `discover_services` acha o nome que cada dispositivo se anuncia por mDNS/SSDP (ex.:
   `tasmota-cozinha`, `esphome-sala`), a pista mais forte para identificar IoT.
+- `routing_table` lista as rotas do sistema; `scan_network` varre sub-redes por CIDR. Juntos
+  revelam a rede privada alcançável a partir de uma rede pública/guest (desvio de isolamento
+  por rota), cenário comum em IoT.
 - `identify_device` e `security_suggestions` usam um LLM (DeepSeek) para dizer o que um
   dispositivo provavelmente é e sugerir próximos testes. Exigem `DEEPSEEK_API_KEY` no ambiente.
 - `generate_wordlist` gera candidatos de senha a partir de palavras-chave (nome do mercado,

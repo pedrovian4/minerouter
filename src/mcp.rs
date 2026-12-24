@@ -350,6 +350,12 @@ pub struct AiParams {
     context: String,
 }
 
+#[derive(Deserialize, JsonSchema)]
+pub struct ScanNetworkParams {
+    /// Sub-redes a varrer (ex.: ["192.168.1.0/24", "10.0.1.0/24"]).
+    cidrs: Vec<String>,
+}
+
 #[derive(Clone)]
 pub struct Server {
     connection: Arc<Connection>,
@@ -550,6 +556,26 @@ impl Server {
     #[tool(annotations(read_only_hint = true, open_world_hint = false))]
     async fn security_suggestions(&self, Parameters(p): Parameters<AiParams>) -> CallToolResult {
         message(ai::security_suggestions(&p.context).await)
+    }
+
+    /// Lista as rotas do sistema: revela sub-redes alcançáveis além da local (desvio de rota).
+    #[tool(annotations(read_only_hint = true, open_world_hint = false))]
+    async fn routing_table(&self) -> CallToolResult {
+        let routes = crate::net::routing_table();
+        data(Ok(json!({ "routes": routes })))
+    }
+
+    /// Varre sub-redes (ping sweep) e devolve os hosts vivos de cada uma.
+    #[tool(annotations(read_only_hint = true, open_world_hint = false))]
+    async fn scan_network(&self, Parameters(p): Parameters<ScanNetworkParams>) -> CallToolResult {
+        let mut results = Vec::new();
+        for cidr in &p.cidrs {
+            match discover::ping_sweep_cidr(cidr).await {
+                Ok(hosts) => results.push(json!({ "cidr": cidr, "hosts": hosts })),
+                Err(e) => results.push(json!({ "cidr": cidr, "error": e })),
+            }
+        }
+        data(Ok(json!({ "results": results })))
     }
 
     /// Quebra um hash offline com o hashcat, usando uma wordlist gerada das palavras-chave.

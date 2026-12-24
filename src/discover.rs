@@ -87,12 +87,12 @@ pub fn gateway_prefix() -> Option<String> {
     Some(parts.join("."))
 }
 
-/// IPs vivos num /24, com ping de 1 pacote e concorrência limitada.
-pub async fn ping_sweep(prefix: &str) -> Vec<String> {
+/// IPs vivos entre uma lista, com ping de 1 pacote e concorrência limitada.
+async fn ping_hosts(ips: &[String]) -> Vec<String> {
     let semaphore = std::sync::Arc::new(Semaphore::new(32));
-    let mut tasks = Vec::with_capacity(254);
-    for last in 1..=254u16 {
-        let ip = format!("{prefix}.{last}");
+    let mut tasks = Vec::with_capacity(ips.len());
+    for ip in ips {
+        let ip = ip.clone();
         let permit = semaphore.clone();
         tasks.push(tokio::spawn(async move {
             let _guard = permit.acquire_owned().await;
@@ -106,6 +106,43 @@ pub async fn ping_sweep(prefix: &str) -> Vec<String> {
         }
     }
     alive
+}
+
+/// IPs vivos num /24, com ping de 1 pacote e concorrência limitada.
+pub async fn ping_sweep(prefix: &str) -> Vec<String> {
+    let ips: Vec<String> = (1..=254u16).map(|last| format!("{prefix}.{last}")).collect();
+    ping_hosts(&ips).await
+}
+
+/// IPs vivos num CIDR (ex.: `192.168.1.0/24`), com ping de 1 pacote.
+pub async fn ping_sweep_cidr(cidr: &str) -> Result<Vec<String>, String> {
+    Ok(ping_hosts(&cidr_hosts(cidr)?).await)
+}
+
+/// Enumera os IPs de um CIDR IPv4, de /24 a /32 (limitado a 256 hosts).
+pub fn cidr_hosts(cidr: &str) -> Result<Vec<String>, String> {
+    let (ip, prefix) = cidr.split_once('/').ok_or("CIDR inválido (ex.: 192.168.1.0/24)")?;
+    let prefix: u32 = prefix.parse().map_err(|_| "prefixo inválido")?;
+    if !(24..=32).contains(&prefix) {
+        return Err("suporte a /24 até /32 (a varredura é limitada a 256 hosts)".into());
+    }
+    if prefix == 32 {
+        return Ok(vec![ip.to_string()]);
+    }
+    let octets: Vec<u32> = ip.split('.').map(str::parse).collect::<Result<_, _>>().map_err(|_| "IP inválido")?;
+    if octets.len() != 4 || octets.iter().any(|o| *o > 255) {
+        return Err("IP inválido".into());
+    }
+    let base = (octets[0] << 24) | (octets[1] << 16) | (octets[2] << 8) | octets[3];
+    let host_bits = 32 - prefix;
+    let network = base & (u32::MAX << host_bits);
+    let total = 1u32 << host_bits;
+    let mut hosts = Vec::with_capacity((total - 2) as usize);
+    for i in 1..total - 1 {
+        let addr = network.wrapping_add(i);
+        hosts.push(format!("{}.{}.{}.{}", (addr >> 24) & 0xff, (addr >> 16) & 0xff, (addr >> 8) & 0xff, addr & 0xff));
+    }
+    Ok(hosts)
 }
 
 async fn is_alive(ip: &str) -> bool {
@@ -221,5 +258,16 @@ mod tests {
         ];
         hosts.sort_by_key(numeric_ip);
         assert_eq!(hosts[0].ip, "192.168.18.2");
+    }
+
+    #[test]
+    fn enumerates_cidr_hosts() {
+        let hosts = cidr_hosts("192.168.1.0/24").unwrap();
+        assert_eq!(hosts.len(), 254);
+        assert_eq!(hosts.first().unwrap(), "192.168.1.1");
+        assert_eq!(hosts.last().unwrap(), "192.168.1.254");
+        assert_eq!(cidr_hosts("10.0.0.5/32").unwrap(), ["10.0.0.5"]);
+        assert!(cidr_hosts("10.0.0.0/8").is_err());
+        assert!(cidr_hosts("não é cidr").is_err());
     }
 }

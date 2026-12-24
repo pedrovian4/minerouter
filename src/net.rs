@@ -2,9 +2,47 @@ use std::process::Stdio;
 use std::sync::LazyLock;
 
 use regex::Regex;
+use serde::Serialize;
 use tokio::process::Command;
 
 const FALLBACK_GATEWAY: &str = "192.168.18.1";
+
+/// Uma rota do sistema.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
+pub struct Route {
+    pub destination: String,
+    pub gateway: String,
+    pub interface: String,
+}
+
+/// Tabela de rotas (`/proc/net/route`): revela sub-redes alcançáveis além da local.
+pub fn routing_table() -> Vec<Route> {
+    std::fs::read_to_string("/proc/net/route").ok().map(|table| parse_routes(&table)).unwrap_or_default()
+}
+
+fn parse_routes(table: &str) -> Vec<Route> {
+    table
+        .lines()
+        .skip(1)
+        .filter_map(|line| {
+            let fields: Vec<&str> = line.split_whitespace().collect();
+            if fields.len() < 3 {
+                return None;
+            }
+            Some(Route {
+                interface: fields[0].to_string(),
+                destination: hex_to_ip(fields[1]),
+                gateway: hex_to_ip(fields[2]),
+            })
+        })
+        .collect()
+}
+
+/// O kernel imprime o endereço como inteiro na ordem de bytes da máquina.
+fn hex_to_ip(hex: &str) -> String {
+    let raw = u32::from_str_radix(hex, 16).unwrap_or(0);
+    std::net::Ipv4Addr::from(raw.to_ne_bytes()).to_string()
+}
 
 pub fn default_gateway() -> String {
     std::fs::read_to_string("/proc/net/route")
@@ -101,5 +139,17 @@ mod tests {
                      eth1 0A000000 00000000 0001\n";
         assert_eq!(parse_interface(table).as_deref(), Some("eth0"));
         assert_eq!(parse_interface("Iface\n"), None);
+    }
+
+    #[test]
+    #[cfg(target_endian = "little")]
+    fn parses_routes() {
+        let table = "Iface Destination Gateway Flags\n\
+                     eth0 00000000 0112A8C0 0003\n\
+                     eth0 0012A8C0 00000000 0001\n";
+        let routes = parse_routes(table);
+        assert_eq!(routes.len(), 2);
+        assert_eq!((routes[0].destination.as_str(), routes[0].gateway.as_str()), ("0.0.0.0", "192.168.18.1"));
+        assert_eq!(routes[1].destination, "192.168.18.0");
     }
 }
