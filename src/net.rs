@@ -44,6 +44,13 @@ fn hex_to_ip(hex: &str) -> String {
     std::net::Ipv4Addr::from(raw.to_ne_bytes()).to_string()
 }
 
+/// IP local da rede (o que o celular alcança), via um UDP connect à internet.
+pub fn local_ip() -> Option<String> {
+    let socket = std::net::UdpSocket::bind("0.0.0.0:0").ok()?;
+    socket.connect("8.8.8.8:80").ok()?;
+    socket.local_addr().ok().map(|addr| addr.ip().to_string())
+}
+
 pub fn default_gateway() -> String {
     std::fs::read_to_string("/proc/net/route")
         .ok()

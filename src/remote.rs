@@ -33,23 +33,24 @@ pub async fn serve_remote(
     let addr = listener.local_addr()?;
     eprintln!("minerouter: servidor MCP em http://{addr}/mcp");
 
-    let url = qr_url.map(str::to_string).or_else(|| reachable(bind));
-    match url {
+    match reachable(bind, qr_url) {
         Some(url) => print_qr(&connection_payload(&url, &token)),
         None => eprintln!(
-            "minerouter: para gerar o QR, informe --qr-url com o endereço que o celular alcança \
-             (ex.: http://100.x.x.x:4000)."
+            "minerouter: não detectei o IP local; informe --qr-url (ex.: http://192.168.1.10:4000)."
         ),
     }
 
     serve(store, listener, token).await
 }
 
-/// URL que o celular alcança, derivada do `bind` quando ele não é loopback.
-fn reachable(bind: &str) -> Option<String> {
-    let host = bind.split(':').next()?;
-    let ip: std::net::IpAddr = host.parse().ok()?;
-    (!ip.is_loopback()).then(|| format!("http://{bind}"))
+/// URL que o celular alcança: `--qr-url`, senão o IP local na porta do `bind`.
+fn reachable(bind: &str, qr_url: Option<&str>) -> Option<String> {
+    if let Some(url) = qr_url.filter(|u| !u.is_empty()) {
+        return Some(url.to_string());
+    }
+    let ip = crate::net::local_ip()?;
+    let port = bind.rsplit(':').next().unwrap_or("4000");
+    Some(format!("http://{ip}:{port}"))
 }
 
 /// Payload do QR: `minerouter://connect?url=...&token=...`.
@@ -155,8 +156,13 @@ mod tests {
     }
 
     #[test]
-    fn reachable_ignores_loopback() {
-        assert_eq!(reachable("127.0.0.1:4000"), None);
-        assert_eq!(reachable("100.101.102.103:4000").as_deref(), Some("http://100.101.102.103:4000"));
+    fn qr_url_has_priority_over_detection() {
+        assert_eq!(
+            reachable("0.0.0.0:4000", Some("http://100.101.102.103:4000")).as_deref(),
+            Some("http://100.101.102.103:4000")
+        );
+        // Sem --qr-url, usa o IP local (não dá para afirmar o valor aqui, mas o porto vem do bind).
+        let detected = reachable("0.0.0.0:5000", None);
+        assert!(detected.is_none() || detected.as_deref().unwrap().ends_with(":5000"));
     }
 }

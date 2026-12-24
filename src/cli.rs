@@ -20,8 +20,8 @@ enum Command {
     Mcp,
     /// Serve o MCP por HTTP, para acesso remoto (ex.: pelo celular)
     Remote {
-        /// Endereço para escutar (padrão: 127.0.0.1:4000).
-        #[arg(long, default_value = "127.0.0.1:4000")]
+        /// Endereço para escutar (padrão: 0.0.0.0:4000).
+        #[arg(long, default_value = "0.0.0.0:4000")]
         bind: String,
         /// Token de acesso. Se ausente, usa MINEROUTER_TOKEN ou gera um e imprime.
         #[arg(long)]
