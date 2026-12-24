@@ -94,8 +94,10 @@ claude mcp add --scope user minerouter -- minerouter mcp
 | --- | --- |
 | `list_devices`, `connection_status`, `wifi_status`, `ping_device` | leitura |
 | `discover_hosts`, `scan_ports`, `banner` | descoberta (leitura) |
+| `discover_services` | mDNS/SSDP (nome que cada dispositivo se anuncia) |
 | `snmp_get`, `snmp_walk` | roteadores por SNMP (leitura) |
 | `top_talkers` | tráfego (leitura, exige root) |
+| `identify_device`, `security_suggestions` | IA (DeepSeek) para identificar e sugerir testes |
 | `generate_wordlist`, `crack_hash` | leitura (offline) |
 | `block_device`, `unblock_device`, `set_wifi_radio`, `reboot_router` | altera o roteador |
 | `brute_force_login` | testa senha ao vivo (ssh/telnet/ftp) |
@@ -107,6 +109,10 @@ claude mcp add --scope user minerouter -- minerouter mcp
 - `snmp_get`/`snmp_walk` falam com qualquer roteador que exponha SNMP v1/v2c (community
   string `public`/`private`), para monitorar tráfego (IF-MIB) e ler modelo/firmware.
 - `top_talkers` captura pacotes com o tcpdump e lista os maiores emissores por MAC.
+- `discover_services` acha o nome que cada dispositivo se anuncia por mDNS/SSDP (ex.:
+  `tasmota-cozinha`, `esphome-sala`), a pista mais forte para identificar IoT.
+- `identify_device` e `security_suggestions` usam um LLM (DeepSeek) para dizer o que um
+  dispositivo provavelmente é e sugerir próximos testes. Exigem `DEEPSEEK_API_KEY` no ambiente.
 - `generate_wordlist` gera candidatos de senha a partir de palavras-chave (nome do mercado,
   cidade...), para provar senha fraca.
 - `crack_hash` quebra hash offline com o hashcat; `brute_force_login` testa ao vivo com o hydra.

@@ -1,3 +1,4 @@
+pub mod ai;
 pub mod app;
 pub mod capture;
 pub mod cli;
@@ -11,6 +12,7 @@ pub mod oui;
 pub mod password;
 pub mod remote;
 pub mod runner;
+pub mod services;
 pub mod settings;
 pub mod snmp;
 pub mod ui;
