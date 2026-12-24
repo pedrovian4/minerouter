@@ -59,10 +59,12 @@ fn connection_payload(url: &str, token: &str) -> String {
 }
 
 fn print_qr(payload: &str) {
-    let Ok(code) = qrcode::QrCode::new(payload.as_bytes()) else {
+    use qrcode::render::unicode::Dense1x2;
+    let Ok(code) = qrcode::QrCode::with_error_correction_level(payload.as_bytes(), qrcode::EcLevel::L) else {
         return;
     };
-    let qr = code.render::<char>().quiet_zone(false).module_dimensions(2, 1).build();
+    // Dense1x2 empilha dois módulos por linha (meio bloco), deixando o QR compacto no terminal.
+    let qr = code.render::<Dense1x2>().quiet_zone(false).build();
     eprintln!("{qr}");
     eprintln!("Escaneie o QR com o app minerouter para configurar a conexão.");
 }

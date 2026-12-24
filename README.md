@@ -80,13 +80,14 @@ Bloquear, mexer no rádio e reiniciar pedem confirmação.
 [minerouter-app](https://github.com/pedrovian4/minerouter-app)).
 
 ```bash
-minerouter remote --bind 100.101.102.103:4000
+minerouter remote
 ```
 
+Detecta o IP da rede sozinho e imprime um **QR code** com a conexão (URL + token): escaneie
+com o app para configurar sem digitar nada. Se quiser outro endereço, use `--bind` e `--qr-url`.
+
 Autentica por `Authorization: Bearer <token>`. O token vem de `--token`, da env
-`MINEROUTER_TOKEN`, ou é gerado e impresso. Quando o endereço é alcançável pelo celular, um
-**QR code** é impresso com a conexão (URL + token): escaneie com o app para configurar sem
-digitar nada.
+`MINEROUTER_TOKEN`, ou é gerado e impresso.
 
 O transporte criptografado fica por conta de um túnel (Tailscale/WireGuard). Não exponha a
 porta na internet: o servidor deve ficar dentro do túnel.
