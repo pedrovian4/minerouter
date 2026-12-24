@@ -67,7 +67,7 @@ class LoginScreen(Screen):
             yield Input(user, id="user")
             yield Label("Senha")
             yield Input(password, password=True, id="password")
-            yield Checkbox("Lembrar neste computador", bool(user), id="remember")
+            yield Checkbox("Lembrar neste computador", True, id="remember")
             yield Static(id="error")
             yield Button("Entrar", variant="primary", id="enter")
 

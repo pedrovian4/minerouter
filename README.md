@@ -34,7 +34,7 @@ Bloquear, mexer no rádio e reiniciar pedem confirmação.
 
 ## Login
 
-Com "Lembrar neste computador" marcado, endereço e usuário vão para
+Com "Lembrar neste computador" marcado (o padrão), endereço e usuário vão para
 `~/.config/ont-tui/config.json` e a senha para o chaveiro do sistema. O painel do
 roteador só fala HTTP, então a senha trafega sem criptografia na rede local. Use numa
 rede em que você confia.

@@ -9,7 +9,7 @@ from ont_tui.app import Confirm, LoginScreen, MainScreen, OntApp
 from ont_tui.client import LoginError, Radio, Router, RouterError, parse_devices, parse_mac_filter
 from ont_tui.jsdata import records, unescape, variable
 from ont_tui.net import summarize_ping
-from textual.widgets import DataTable, Input, TabbedContent
+from textual.widgets import Checkbox, DataTable, Input, TabbedContent
 
 EXPIRED = "<script>var pageName = '/';top.location.replace(pageName);</script>"
 USER_DEV = """\ufefffunction USERDevice(Domain,IpAddr,MacAddr,Port,IpType,DevType,DevStatus,PortType,Time,HostName)
@@ -145,14 +145,18 @@ async def test_radio_request():
 
 async def test_ui_login_filter_and_block(monkeypatch):
     fake, saved = FakeRouter(), []
-    monkeypatch.setattr(app_module.settings, "load", lambda: ("192.168.18.1", "admin", ""))
+    monkeypatch.setattr(app_module.settings, "load", lambda: ("", "", ""))
     monkeypatch.setattr(app_module.settings, "save", lambda *a: saved.append(a) or True)
     app = OntApp()
     app.make_router = lambda host: Router(host, httpx.MockTransport(fake))
     async with app.run_test(size=(140, 40)) as pilot:
         await pilot.pause()
         assert isinstance(app.screen, LoginScreen)
+        assert app.screen.query_one("#remember", Checkbox).value
+        app.screen.query_one("#host", Input).value = "192.168.18.1"
+        app.screen.query_one("#user", Input).value = "admin"
         app.screen.query_one("#password", Input).value = "errada"
+        app.screen.query_one("#password").focus()
         await pilot.press("enter")
         await app.workers.wait_for_complete()
         await pilot.pause()
