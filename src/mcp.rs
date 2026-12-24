@@ -12,12 +12,14 @@ use serde_json::{Value, json};
 use tokio::signal::unix::{SignalKind, signal};
 use tokio::sync::Mutex;
 
+use crate::ai;
 use crate::capture;
 use crate::client::{self, Device, Router, RouterError, normalize_mac};
 use crate::discover::{self, COMMON_PORTS};
 use crate::mitm;
 use crate::net::ping;
 use crate::password::{self, WordlistOptions};
+use crate::services;
 use crate::settings::{Login, Store, SystemStore};
 use crate::snmp;
 use crate::wireless;
@@ -333,6 +335,21 @@ pub struct DeauthParams {
     client: Option<String>,
 }
 
+#[derive(Deserialize, JsonSchema)]
+pub struct IdentifyParams {
+    /// IP do dispositivo.
+    ip: String,
+    /// MAC (opcional, para o fabricante).
+    #[serde(default)]
+    mac: Option<String>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+pub struct AiParams {
+    /// Contexto/evidência em texto livre.
+    context: String,
+}
+
 #[derive(Clone)]
 pub struct Server {
     connection: Arc<Connection>,
@@ -507,6 +524,32 @@ impl Server {
     async fn deauth(&self, Parameters(p): Parameters<DeauthParams>) -> CallToolResult {
         let count = p.count.unwrap_or(10);
         message(wireless::deauth(&p.iface, &p.bssid, count, p.client.as_deref()).await)
+    }
+
+    /// Descobre serviços mDNS/SSDP na rede (o nome que cada dispositivo se anuncia).
+    #[tool(annotations(read_only_hint = true, open_world_hint = false))]
+    async fn discover_services(&self) -> CallToolResult {
+        let (mdns, ssdp) = tokio::join!(services::discover_services(3), services::ssdp_discover(2));
+        data(Ok(json!({ "mDNS": mdns, "ssdp": ssdp })))
+    }
+
+    /// Identifica um dispositivo com a IA (DeepSeek) a partir do IP/MAC e das pistas coletadas.
+    #[tool(annotations(read_only_hint = true, open_world_hint = false))]
+    async fn identify_device(&self, Parameters(p): Parameters<IdentifyParams>) -> CallToolResult {
+        let vendor = p.mac.as_deref().and_then(crate::oui::vendor).unwrap_or_default();
+        let ports = discover::scan_ports(&p.ip, &COMMON_PORTS).await;
+        let banner = discover::banner(&p.ip, 80).await.unwrap_or_default();
+        let evidence = format!(
+            "IP {}; MAC {:?}; fabricante do chip: {vendor}; portas abertas: {ports:?}; banner HTTP: {banner}",
+            p.ip, p.mac
+        );
+        message(ai::identify_device(&evidence).await)
+    }
+
+    /// Sugere próximos testes de segurança com a IA (DeepSeek), a partir de um contexto.
+    #[tool(annotations(read_only_hint = true, open_world_hint = false))]
+    async fn security_suggestions(&self, Parameters(p): Parameters<AiParams>) -> CallToolResult {
+        message(ai::security_suggestions(&p.context).await)
     }
 
     /// Quebra um hash offline com o hashcat, usando uma wordlist gerada das palavras-chave.
